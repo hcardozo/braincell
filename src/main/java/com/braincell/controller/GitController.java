@@ -1,8 +1,13 @@
 package com.braincell.controller;
 
 import com.braincell.dto.GitRepoRequest;
-import com.braincell.service.GitService;
+import com.braincell.service.AnalysisBusyException;
+import com.braincell.service.ProjectAnalysisService;
 import jakarta.validation.Valid;
+import org.eclipse.jgit.api.errors.GitAPIException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,22 +20,25 @@ import java.util.Map;
 @RequestMapping("/api/git")
 public class GitController {
 
-    private final GitService gitService;
+    private static final Logger log = LoggerFactory.getLogger(GitController.class);
 
-    public GitController(GitService gitService) {
-        this.gitService = gitService;
+    private final ProjectAnalysisService projectAnalysisService;
+
+    public GitController(ProjectAnalysisService projectAnalysisService) {
+        this.projectAnalysisService = projectAnalysisService;
     }
 
     @PostMapping("/analyze")
     public ResponseEntity<?> analyzeRepo(@Valid @RequestBody GitRepoRequest request) {
         try {
-            Map<String, Object> files = gitService.listFiles(request.repoUrl(), request.accessToken());
-            return ResponseEntity.ok(Map.of(
-                    "repoUrl", request.repoUrl(),
-                    "files", files
-            ));
-        } catch (Exception e) {
+            return ResponseEntity.ok(projectAnalysisService.analyzeRepository(request.repoUrl(), request.accessToken()));
+        } catch (IllegalArgumentException | GitAPIException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (AnalysisBusyException e) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("Analysis of {} failed", request.repoUrl(), e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Analysis failed: " + e.getMessage()));
         }
     }
 }

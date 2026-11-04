@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>BrainCell</title>
+    <style>
+        :root {
+            --bg: #f6f7f9;
+            --surface: #ffffff;
+            --text: #1d2330;
+            --muted: #5f6b7a;
+            --border: #d6dbe1;
+            --accent: #2f6fdb;
+            --accent-text: #ffffff;
+            --error: #c0362c;
+            --warning: #b7791f;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #14171c;
+                --surface: #1d2129;
+                --text: #e6e9ee;
+                --muted: #9aa4b2;
+                --border: #343a46;
+                --accent: #5b8ff0;
+                --accent-text: #0e1116;
+                --error: #f0786e;
+                --warning: #e0a84f;
+            }
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            line-height: 1.5;
+        }
+        main { max-width: 960px; margin: 0 auto; padding: 32px 16px; }
+        h1 { margin: 0 0 4px; font-size: 1.6rem; }
+        p.subtitle { margin: 0 0 24px; color: var(--muted); }
+        form {
+            display: grid;
+            gap: 12px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+        }
+        label { display: grid; gap: 4px; font-size: 0.9rem; color: var(--muted); }
+        input {
+            font: inherit;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--bg);
+            color: var(--text);
+            width: 100%;
+        }
+        button {
+            font: inherit;
+            font-weight: 600;
+            justify-self: start;
+            padding: 8px 20px;
+            border: none;
+            border-radius: 6px;
+            background: var(--accent);
+            color: var(--accent-text);
+            cursor: pointer;
+        }
+        button:disabled { opacity: 0.6; cursor: progress; }
+        #status { margin: 16px 0 8px; color: var(--muted); min-height: 1.5em; }
+        #status.error { color: var(--error); }
+        #notice {
+            margin: 0 0 16px;
+            padding: 12px 16px;
+            border: 1px solid var(--warning);
+            border-left-width: 4px;
+            border-radius: 8px;
+            background: var(--surface);
+        }
+        #notice[hidden] { display: none; }
+        pre {
+            margin: 0;
+            padding: 16px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: auto;
+            max-height: 70vh;
+            font-size: 0.85rem;
+        }
+        pre:empty { display: none; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>BrainCell</h1>
+    <p class="subtitle">Análisis de repositorios Java Spring Boot</p>
+
+    <form id="analyze-form">
+        <label>
+            URL del repositorio Git
+            <input id="repo-url" type="url" required placeholder="https://github.com/usuario/repositorio.git">
+        </label>
+        <label>
+            Token de acceso (opcional, solo para repositorios privados)
+            <input id="access-token" type="password" autocomplete="off">
+        </label>
+        <button id="analyze-button" type="submit">Analizar</button>
+    </form>
+
+    <div id="status" role="status"></div>
+    <div id="notice" role="alert" hidden>
+        <span id="notice-message"></span>
+    </div>
+    <pre id="result"></pre>
+</main>
+
+<script>
+    const form = document.getElementById('analyze-form');
+    const button = document.getElementById('analyze-button');
+    const status = document.getElementById('status');
+    const result = document.getElementById('result');
+    const notice = document.getElementById('notice');
+    const noticeMessage = document.getElementById('notice-message');
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const repoUrl = document.getElementById('repo-url').value.trim();
+        const accessToken = document.getElementById('access-token').value.trim();
+
+        button.disabled = true;
+        status.className = '';
+        status.textContent = 'Analizando repositorio, puede tardar unos segundos...';
+        result.textContent = '';
+        notice.hidden = true;
+        const started = performance.now();
+
+        try {
+            const response = await fetch('/api/git/analyze', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(accessToken ? {repoUrl, accessToken} : {repoUrl})
+            });
+            const body = await response.json().catch(() => null);
+            if (!response.ok) {
+                throw new Error(body?.error || body?.detail || `Error HTTP ${response.status}`);
+            }
+            const seconds = ((performance.now() - started) / 1000).toFixed(1);
+            status.textContent = `Análisis completado en ${seconds} s`;
+            if (body.project && !body.project.springBoot) {
+                noticeMessage.textContent = body.project.message;
+                notice.hidden = false;
+            }
+            result.textContent = JSON.stringify(body, null, 2);
+        } catch (error) {
+            status.className = 'error';
+            status.textContent = `No se pudo analizar el repositorio: ${error.message}`;
+        } finally {
+            button.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>

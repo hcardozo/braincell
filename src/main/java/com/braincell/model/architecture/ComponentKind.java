@@ -1,0 +1,17 @@
+package com.braincell.model.architecture;
+
+public enum ComponentKind {
+    APPLICATION,
+    CONTROLLER,
+    CONTROLLER_ADVICE,
+    SERVICE,
+    REPOSITORY,
+    ENTITY,
+    MAPPED_SUPERCLASS,
+    EMBEDDABLE,
+    CONFIGURATION,
+    SECURITY_CONFIGURATION,
+    CONFIGURATION_PROPERTIES,
+    HTTP_CLIENT,
+    COMPONENT
+}

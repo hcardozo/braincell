@@ -2,101 +2,109 @@ package com.braincell.service;
 
 import org.eclipse.jgit.api.CloneCommand;
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
-import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * Clones a repository into a temporary folder, hands it to the caller and always deletes it afterwards.
+ */
 @Service
 public class GitService {
 
-    private final JavaAnalyzerService javaAnalyzerService;
+    private static final Logger log = LoggerFactory.getLogger(GitService.class);
 
-    public GitService(JavaAnalyzerService javaAnalyzerService) {
-        this.javaAnalyzerService = javaAnalyzerService;
+    private final Set<String> allowedHosts;
+    private final Duration cloneTimeout;
+    private final long maxRepositoryBytes;
+
+    public GitService(@Value("${braincell.git.allowed-hosts}") List<String> allowedHosts,
+                      @Value("${braincell.git.clone-timeout:60s}") Duration cloneTimeout,
+                      @Value("${braincell.git.max-repository-size-mb:300}") long maxRepositorySizeMb) {
+        this.allowedHosts = allowedHosts.stream()
+                .map(host -> host.trim().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toUnmodifiableSet());
+        this.cloneTimeout = cloneTimeout;
+        this.maxRepositoryBytes = maxRepositorySizeMb * 1024 * 1024;
     }
 
-    public Map<String, Object> listFiles(String repoUrl, String accessToken) throws Exception {
+    public <T> T withClonedRepository(String repoUrl, String accessToken, Function<Path, T> work)
+            throws GitAPIException, IOException {
+        validateRepoUrl(repoUrl);
         Path tempDir = Files.createTempDirectory("git-clone-");
         try {
-            UsernamePasswordCredentialsProvider credentials =
-                    new UsernamePasswordCredentialsProvider("token", accessToken);
-
-            try (Git git = Git.cloneRepository()
+            CloneCommand clone = Git.cloneRepository()
                     .setURI(repoUrl)
                     .setDirectory(tempDir.toFile())
-                    .setCredentialsProvider(credentials)
-                    .call()) {
-                List<String> filePaths = walkFiles(tempDir);
-                Map<String, Object> result = groupByExtension(filePaths);
-                analyzeJavaFiles(tempDir, filePaths, result);
-                return result;
+                    .setDepth(1)
+                    .setNoTags()
+                    .setTimeout((int) cloneTimeout.toSeconds());
+            if (StringUtils.hasText(accessToken)) {
+                clone.setCredentialsProvider(new UsernamePasswordCredentialsProvider("token", accessToken));
+            }
+            try (Git git = clone.call()) {
+                checkSize(tempDir);
+                return work.apply(tempDir);
             }
         } finally {
-            deleteDirectory(tempDir.toFile());
+            deleteDirectory(tempDir);
         }
     }
 
-    private void analyzeJavaFiles(Path root, List<String> filePaths, Map<String, Object> result) {
-        List<String> javaPaths = filePaths.stream()
-                .filter(path -> path.endsWith(".java"))
-                .toList();
-        if (!javaPaths.isEmpty()) {
-            result.put("javaAnalysis", javaAnalyzerService.analyzeAllJavaFiles(root, javaPaths));
+    void validateRepoUrl(String repoUrl) {
+        URI uri;
+        try {
+            uri = new URI(repoUrl);
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("Invalid repository URL: " + repoUrl);
+        }
+        String host = uri.getHost() == null ? null : uri.getHost().toLowerCase(Locale.ROOT);
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null || !allowedHosts.contains(host)) {
+            throw new IllegalArgumentException(
+                    "Repository URL must use https and one of the allowed hosts: " + allowedHosts);
         }
     }
 
-    private List<String> walkFiles(Path root) throws IOException {
-        try (Stream<Path> stream = Files.walk(root)) {
-            return stream
-                    .filter(Files::isRegularFile)
-                    .filter(p -> !p.startsWith(root.resolve(".git")))
-                    .map(root::relativize)
-                    .map(Path::toString)
-                    .map(s -> s.replace('\\', '/'))
-                    .toList();
+    // Protects the (small) server from analyzing huge repositories
+    void checkSize(Path dir) throws IOException {
+        long size;
+        try (Stream<Path> paths = Files.walk(dir)) {
+            size = paths.filter(Files::isRegularFile).mapToLong(p -> p.toFile().length()).sum();
+        }
+        if (size > maxRepositoryBytes) {
+            throw new IllegalArgumentException("Repository is too large to analyze: " + size / (1024 * 1024)
+                    + " MB (limit " + maxRepositoryBytes / (1024 * 1024) + " MB)");
         }
     }
 
-    private Map<String, Object> groupByExtension(List<String> filePaths) {
-        Map<String, List<String>> byExtension = filePaths.stream()
-                .collect(Collectors.groupingBy(this::getExtension, TreeMap::new, Collectors.toList()));
-
-        Map<String, Integer> countByExtension = new LinkedHashMap<>();
-        byExtension.forEach((ext, files) -> countByExtension.put(ext, files.size()));
-
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("byExtension", byExtension);
-        result.put("countByExtension", countByExtension);
-        result.put("totalCount", filePaths.size());
-        return result;
-    }
-
-    private String getExtension(String path) {
-        int idx = path.lastIndexOf('.');
-        if (idx == -1 || path.lastIndexOf('/') > idx) {
-            return "(no extension)";
-        }
-        return path.substring(idx);
-    }
-
-    private void deleteDirectory(File dir) {
-        File[] files = dir.listFiles();
-        if (files != null) {
-            for (File f : files) {
-                if (f.isDirectory()) {
-                    deleteDirectory(f);
-                } else {
-                    f.delete();
+    // JGit leaves pack files read-only, which makes plain File.delete() fail on Windows
+    private void deleteDirectory(Path dir) {
+        try (Stream<Path> paths = Files.walk(dir)) {
+            paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    path.toFile().setWritable(true);
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    log.warn("Could not delete {}", path, e);
                 }
-            }
+            });
+        } catch (IOException e) {
+            log.warn("Could not clean up temporary clone {}", dir, e);
         }
-        dir.delete();
     }
 }

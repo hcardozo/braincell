@@ -1,0 +1,28 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/shop
+    username: shop
+    password: SuperSecret123
+  jpa:
+    hibernate:
+      ddl-auto: update
+  h2:
+    console:
+      enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+jwt:
+  secret: ${JWT_SECRET}
+  token-expiration: 3600
+app:
+  api-key: ${API_KEY:dev-key-123}
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: jdbc:postgresql://admin:pa55word@db.prod:5432/shop
