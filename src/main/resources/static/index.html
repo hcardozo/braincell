@@ -71,24 +71,67 @@
         #status.error { color: var(--critical); }
 
         /* ---------- cards ---------- */
-        #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 18px; }
+        /* Masonry: the script spreads the cards over these columns, each card into the shortest one,
+           so every card is as tall as its content and nothing leaves a gap under it */
+        #cards { display: flex; gap: 18px; align-items: flex-start; }
+        .masonry-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+
+        /* the score is the only card shown at first; the rest unfold with "Mostrar más" */
+        .split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+        .pane { display: grid; gap: 14px; align-content: start; }
+        @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
+        .more-wrap { display: flex; justify-content: center; margin: 18px 0; }
+        .more-wrap[hidden] { display: none; }
+        #more-button {
+            display: inline-flex; align-items: center; gap: 10px; padding: 11px 22px; border-radius: 999px;
+            background: var(--card); color: var(--text); border: 1px solid var(--chip-border); font-weight: 500;
+            box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.7); transition: border-color .2s, background .2s;
+        }
+        #more-button:hover { border-color: var(--accent); background: #141d40; }
+        #more-button svg { color: var(--accent); transition: transform .35s ease; }
+        #more-button[aria-expanded="true"] svg { transform: rotate(180deg); }
+        #details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s cubic-bezier(.2, .7, .2, 1); }
+        #details.open { grid-template-rows: 1fr; }
+        #details > .details-inner { min-height: 0; overflow: hidden; }
+        #details.done > .details-inner { overflow: visible; }
+        .card.reveal { animation: reveal .55s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+        @keyframes reveal {
+            from { opacity: 0; transform: translateY(20px) scale(.98); }
+            to { opacity: 1; transform: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #details { transition: none; }
+            .card.reveal { animation: none; }
+        }
         .card {
-            background: linear-gradient(180deg, #111939 0%, var(--card) 100%);
-            border: 1px solid var(--card-border);
+            --c: var(--accent);
+            background: linear-gradient(180deg, color-mix(in srgb, var(--c) 9%, var(--card)) 0%, var(--card) 140px);
+            border: 1px solid color-mix(in srgb, var(--c) 30%, var(--card-border));
+            border-top: 3px solid var(--c);
             border-radius: 16px;
             box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.7);
             overflow: hidden;
             display: flex; flex-direction: column;
         }
-        .card.wide { grid-column: 1 / -1; }
         .card-head {
             display: flex; justify-content: space-between; align-items: center; gap: 12px;
-            padding: 14px 18px; border-bottom: 1px solid var(--card-border);
+            padding: 14px 18px; border-bottom: 1px solid color-mix(in srgb, var(--c) 22%, var(--card-border));
         }
-        .brand { display: flex; align-items: center; gap: 8px; font-weight: 500; min-width: 0; }
-        .brand svg { color: var(--accent); flex: none; }
-        .brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .tag { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--muted); white-space: nowrap; }
+        .card-title { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+            font-size: 16px; font-weight: 600; color: var(--text); letter-spacing: -0.005em; }
+        .card-title .badge { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: none;
+            color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+        .card-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .card-meta { font-family: var(--mono); font-size: 12px; color: var(--c); white-space: nowrap; }
+
+        /* project shown once, above the cards */
+        #project { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 8px 2px 16px; }
+        #project[hidden] { display: none; }
+        #project h2 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.01em; }
+        #project a { color: var(--muted); font-family: var(--mono); font-size: 12px; text-decoration: none; }
+        #project a:hover { color: var(--accent-soft); }
+        .card .row svg { color: color-mix(in srgb, var(--c) 70%, var(--muted)); }
+        .card .hero { border-color: color-mix(in srgb, var(--c) 35%, var(--chip-border)); }
         .card-body { padding: 16px 18px 18px; display: grid; gap: 14px; }
         .hero {
             display: flex; align-items: center; gap: 14px; padding: 14px 16px;
@@ -123,6 +166,36 @@
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .row .meta { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; flex: none; }
         .row.more { color: var(--faint); font-size: 12px; justify-content: center; }
+        .row.has-pop { cursor: help; transition: background .15s; }
+        .row.has-pop:hover, .row.has-pop:focus-visible, .row.has-pop.active { background: color-mix(in srgb, var(--c) 8%, var(--row)); }
+        .row.has-pop:focus-visible { outline: 2px solid var(--c); outline-offset: -2px; }
+        .row .info { color: var(--faint); flex: none; display: grid; }
+        .row.has-pop:hover .info, .row.has-pop.active .info { color: var(--c); }
+
+        /* popover explaining why a finding exists and how it counts in the score */
+        #popover {
+            position: fixed; z-index: 50; width: min(420px, calc(100vw - 24px)); max-height: min(70vh, 560px); overflow: auto;
+            background: #121a3c; border: 1px solid var(--chip-border); border-top: 3px solid var(--pc, var(--accent));
+            border-radius: 14px; padding: 16px 18px; box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.85);
+            font-size: 13px; color: #c3c9e2; display: grid; gap: 12px;
+            opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity .15s, transform .15s;
+        }
+        #popover.show { opacity: 1; transform: none; pointer-events: auto; }
+        #popover h4 { margin: 0; font-size: 15px; color: var(--text); font-weight: 600; display: flex; gap: 8px; align-items: center; }
+        #popover h4 { justify-content: space-between; align-items: flex-start; }
+        #popover h4 code { font-family: var(--mono); font-size: 11px; color: var(--pc, var(--accent)); font-weight: 500;
+            white-space: nowrap; margin-top: 3px; }
+        #popover p { margin: 0; line-height: 1.5; }
+        #popover .pop-label { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; color: var(--faint); text-transform: uppercase; margin-bottom: -6px; }
+        #popover .calc { background: var(--row); border: 1px solid var(--row-border); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+        #popover .calc div { display: flex; justify-content: space-between; gap: 12px; }
+        #popover .calc b { color: var(--text); font-family: var(--mono); font-weight: 600; white-space: nowrap; }
+        #popover .calc .total { border-top: 1px dashed var(--row-border); padding-top: 6px; color: var(--text); }
+        #popover ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+        #popover li { display: grid; gap: 2px; }
+        #popover li code { font-family: var(--mono); font-size: 11.5px; color: var(--accent-soft); overflow-wrap: anywhere; }
+        #popover li span { color: var(--muted); overflow-wrap: anywhere; }
+        #popover .fix { border-left: 3px solid var(--good); padding-left: 10px; color: var(--text); }
         .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
         .method { font-family: var(--mono); font-size: 11px; font-weight: 600; width: 52px; flex: none; }
         .bar { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; width: 70px; flex: none; }
@@ -160,7 +233,16 @@
     </form>
 
     <div id="status" role="status"></div>
-    <section id="cards" aria-live="polite"></section>
+    <div id="project" hidden><h2 id="project-name"></h2><a id="project-url" target="_blank" rel="noopener noreferrer"></a></div>
+    <div id="score-slot" aria-live="polite"></div>
+    <div class="more-wrap" id="more-wrap" hidden>
+        <button id="more-button" type="button" aria-expanded="false" aria-controls="details">
+            <span>Mostrar más</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+    </div>
+    <div id="details"><div class="details-inner"><section id="cards"></section></div></div>
+    <div id="popover" role="tooltip"></div>
     <details class="raw" id="raw" hidden>
         <summary>Ver respuesta completa (JSON)</summary>
         <pre id="result"></pre>
@@ -186,7 +268,8 @@
         cycle: '<path d="M20 11a8 8 0 0 0-14.6-4.5M4 13a8 8 0 0 0 14.6 4.5"/><path d="M4 4v3h3M20 20v-3h-3"/>',
         check: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
         server: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>',
-        table: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>'
+        table: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>',
+        info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/>'
     };
     const icon = (name, size = 16) =>
         `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -210,23 +293,43 @@
     const scoreColor = (s) => s == null ? 'var(--info)' : s >= 90 ? 'var(--good)' : s >= 75 ? 'var(--low)'
         : s >= 60 ? 'var(--medium)' : s >= 40 ? 'var(--high)' : 'var(--critical)';
 
-    const card = ({brand, tag, body, wide = false, extraClass = ''}) => `
-        <article class="card ${wide ? 'wide' : ''} ${extraClass}">
+    // Each section keeps the same colour in every analysis, so it is recognised at a glance
+    const SECTIONS = {
+        'BRAINCELL SCORE': {title: 'Estado técnico · BrainCell Score', icon: 'gauge', color: '#8b7cf6'},
+        'PROYECTO': {title: 'Tecnología y tamaño', icon: 'folder', color: '#60a5fa'},
+        'CALIDAD': {title: 'Calidad del código', icon: 'code', color: '#facc15'},
+        'SEGURIDAD': {title: 'Riesgos de seguridad', icon: 'shield', color: '#f87171'},
+        'DEPENDENCIAS': {title: 'Dependencias y vulnerabilidades', icon: 'package', color: '#fb923c'},
+        'ARQUITECTURA': {title: 'Arquitectura Spring', icon: 'layers', color: '#4ade80'},
+        'ENDPOINTS': {title: 'Endpoints REST', icon: 'route', color: '#22d3ee'},
+        'BASE DE DATOS': {title: 'Capa de datos', icon: 'database', color: '#f472b6'}
+    };
+    const card = ({tag, meta, body, extraClass = ''}) => {
+        const section = SECTIONS[tag] ?? {title: tag, icon: 'spark', color: 'var(--accent)'};
+        return `
+        <article class="card ${extraClass}" style="--c:${section.color}">
             <header class="card-head">
-                <div class="brand">${icon('spark')}<span>${esc(brand)}</span></div>
-                <span class="tag">${esc(tag)}</span>
+                <h3 class="card-title"><span class="badge">${icon(section.icon, 17)}</span><span>${esc(section.title)}</span></h3>
+                ${meta ? `<span class="card-meta">${esc(meta)}</span>` : ''}
             </header>
             <div class="card-body">${body}</div>
         </article>`;
-    const section = (title) => `<div class="section">${esc(title)}</div>`;
+    };
+    const section =(title) => `<div class="section">${esc(title)}</div>`;
     const chips = (items) => items.length
         ? `<div class="chips">${items.map(i => `<span class="chip">${i}</span>`).join('')}</div>` : '';
     // rows: [{icon | lead (html), text (html), meta (text)}]
+    // rows with `pop` (html) open a popover explaining them, on hover, focus or tap
     const list = (rows, limit = 6) => {
         if (!rows.length) return '';
-        const shown = rows.slice(0, limit).map(r => `
-            <div class="row">${r.lead ?? icon(r.icon ?? 'file')}<span class="text">${r.text}</span>
-            ${r.meta != null ? `<span class="meta">${esc(r.meta)}</span>` : ''}</div>`).join('');
+        const shown = rows.slice(0, limit).map(r => {
+            const pop = r.pop ? registerPop(r.pop) : null;
+            return `
+            <div class="row${pop ? ' has-pop' : ''}"${pop ? ` data-pop="${pop}" tabindex="0" aria-describedby="popover"` : ''}>
+            ${r.lead ?? icon(r.icon ?? 'file')}<span class="text">${r.text}</span>
+            ${r.meta != null ? `<span class="meta">${esc(r.meta)}</span>` : ''}
+            ${pop ? `<span class="info">${icon('info', 15)}</span>` : ''}</div>`;
+        }).join('');
         const more = rows.length > limit ? `<div class="row more">y ${rows.length - limit} más en el JSON completo</div>` : '';
         return `<div class="list">${shown}${more}</div>`;
     };
@@ -235,6 +338,166 @@
         title="${esc(SEVERITY_LABEL[severity] ?? severity)}"></span>`;
     const bySeverityChips = (map) => Object.entries(map ?? {}).filter(([, n]) => n > 0)
         .map(([s, n]) => `<b>${n}</b> ${esc(SEVERITY_LABEL[s] ?? s)}`);
+
+    // ------------------------------------------------------------------ explanations (popover)
+    // What each rule detects and why it matters. Thresholds match QualityThresholds.defaults() and the
+    // security rules; points and caps match ScoreCalculator.
+    const RULES = {
+        'QUA-01': ['La clase tiene más de 500 líneas de código (sin contar líneas en blanco ni comentarios); más de 1.000 es severidad alta.',
+            'Una clase tan grande suele concentrar varias responsabilidades: cuesta entenderla, probarla y cambiarla sin romper algo.'],
+        'QUA-02': ['El método tiene más de 50 líneas de código; más de 100 sube la severidad.',
+            'Un método largo mezcla varios pasos en un solo bloque y obliga a leerlo completo para entender cualquier parte.'],
+        'QUA-03': ['La complejidad ciclomática del método supera 10 (más de 20 es severidad alta). Se cuenta 1 más cada if, for, while, case, catch, ?:, && y ||.',
+            'Cada camino posible es un caso que hay que probar y entender; con tantos caminos aumenta la probabilidad de errores.'],
+        'QUA-04': ['El componente recibe dependencias con @Autowired directamente sobre los atributos.',
+            'Las dependencias quedan ocultas, la clase no se puede probar sin Spring y puede quedar a medio construir.'],
+        'QUA-05': ['Un componente depende de otro de una capa que no le corresponde: un controller usa un repositorio, o una capa interna depende de un controller.',
+            'Saltarse la capa de servicio deja la lógica de negocio y las transacciones dispersas; invertir capas crea acoplamientos difíciles de deshacer.'],
+        'QUA-06': ['Hay componentes que se inyectan entre sí formando un ciclo (A depende de B y B depende de A, directa o indirectamente).',
+            'Ninguno de los componentes del ciclo se puede cambiar, probar ni reutilizar sin los demás.'],
+        'QUA-07': ['El componente recibe más de 7 dependencias inyectadas (más de 12 es severidad alta).',
+            'Tantos colaboradores suelen indicar que el componente hace demasiadas cosas a la vez.'],
+        'QUA-08': ['Dos o más métodos de 8 o más líneas tienen exactamente el mismo cuerpo, aunque cambien el formato o los comentarios.',
+            'Una corrección hecha en una copia se olvida fácilmente en las otras.'],
+        'SEC-01': ['Hay un secreto (contraseña, token, llave de API o credenciales en una URL) escrito directamente en la configuración.',
+            'Cualquiera con acceso al repositorio puede leerlo y usarlo; además queda para siempre en el historial de Git.'],
+        'SEC-02': ['Una consulta SQL o JPQL se arma concatenando texto (+, String.format, concat) con valores que pueden venir del usuario.',
+            'Permite inyección SQL: un atacante puede leer, modificar o borrar datos de la base.'],
+        'SEC-03': ['La protección CSRF de Spring Security está deshabilitada.',
+            'Si la aplicación usa sesiones o cookies, un sitio externo podría hacer peticiones en nombre de un usuario autenticado.'],
+        'SEC-04': ['CORS permite peticiones desde cualquier origen (@CrossOrigin sin origins, o "*").',
+            'Cualquier sitio web puede llamar a la API desde el navegador de un usuario; con credenciales el riesgo es mayor.'],
+        'SEC-05': ['Los endpoints de Actuator están expuestos por HTTP (todos, o sensibles como env o heapdump).',
+            'Revelan configuración, variables de entorno y memoria del proceso, donde suele haber secretos.'],
+        'SEC-06': ['La aplicación expone endpoints sin Spring Security, o la configuración permite todas las peticiones sin autenticación.',
+            'Cualquier persona puede llamar a los endpoints sin identificarse.'],
+        'SEC-07': ['La consola web de H2 está habilitada.',
+            'Da acceso directo a la base de datos desde el navegador; expuesta fuera de la máquina es crítica.'],
+        'SEC-08': ['La aplicación está en modo debug o muestra la traza de errores en las respuestas.',
+            'Las trazas revelan clases, versiones y rutas internas que facilitan un ataque.'],
+        'DEP-01': ['La versión de esta librería tiene vulnerabilidades conocidas publicadas en OSV.dev.',
+            'Son fallas públicas, con detalles disponibles, que un atacante puede aprovechar directamente.'],
+        'DEP-02': ['Hay una versión más reciente de estas librerías en Maven Central.',
+            'Las versiones viejas dejan de recibir correcciones y acumulan vulnerabilidades con el tiempo.']
+    };
+    const POINTS = {CRITICAL: 20, HIGH: 10, MEDIUM: 5, UNKNOWN: 5, LOW: 2, INFO: 0};
+    const RULE_CAP = {ARCHITECTURE: 30, CODE_QUALITY: 30, SECURITY: 40};
+    const DIMENSION_LABEL = {ARCHITECTURE: 'Arquitectura', CODE: 'Calidad del código', CODE_QUALITY: 'Calidad del código',
+        SECURITY: 'Seguridad del código', DEPENDENCIES: 'Dependencias'};
+    const where = (file, line) => file ? `${file}${line ? ':' + line : ''}` : '';
+
+    const popContent = new Map();
+    let popSeq = 0;
+    const registerPop = (html) => {
+        const id = 'pop' + (++popSeq);
+        popContent.set(id, html);
+        return id;
+    };
+
+    const popHeader = (title, ruleId) => {
+        const [what, why] = RULES[ruleId] ?? ['', ''];
+        return `<h4>${esc(title)} <code>${esc(ruleId)}</code></h4>
+            ${what ? `<p>${esc(what)}</p>` : ''}${why ? `<p style="color:var(--muted)">${esc(why)}</p>` : ''}`;
+    };
+    const popPlaces = (items, label = 'Dónde está') => {
+        if (!items.length) return '';
+        const shown = items.slice(0, 4).map(i => `<li><code>${esc(i.where)}</code>${i.evidence ? `<span>${esc(i.evidence)}</span>` : ''}</li>`).join('');
+        const more = items.length > 4 ? `<li><span>y ${items.length - 4} más en el JSON completo</span></li>` : '';
+        return `<div class="pop-label">${esc(label)}</div><ul>${shown}${more}</ul>`;
+    };
+    const popFix = (text) => text ? `<div class="pop-label">Cómo corregirlo</div><p class="fix">${esc(text)}</p>` : '';
+
+    // The findings behind one score deduction, from the part of the analysis it came from
+    function actionItems(a, t) {
+        if (t.ruleId.startsWith('QUA-')) {
+            return (a.quality?.findings ?? []).filter(f => f.ruleId === t.ruleId)
+                .map(f => ({severity: f.severity, where: where(f.file, f.line), evidence: f.evidence, fix: f.recommendation}));
+        }
+        if (t.ruleId.startsWith('SEC-')) {
+            return (a.security?.findings ?? []).filter(f => f.ruleId === t.ruleId)
+                .map(f => ({severity: f.severity, where: where(f.file, f.line), evidence: f.evidence, fix: f.recommendation}));
+        }
+        const deps = a.views?.dependencies?.security?.dependencies ?? [];
+        if (t.ruleId === 'DEP-01') {
+            const dep = deps.find(d => t.references.includes(`${d.groupId}:${d.artifactId}:${d.version}`));
+            if (!dep) return [];
+            const fix = dep.recommendedVersion
+                ? `Actualice ${dep.artifactId} de ${dep.version} a ${dep.recommendedVersion}, la versión más baja que corrige todas estas vulnerabilidades.`
+                : `Revise si existe una versión de ${dep.artifactId} que corrija estas vulnerabilidades o reemplace la librería.`;
+            return dep.vulnerabilities.map(v => ({
+                severity: POINTS[v.severity] != null ? v.severity : 'UNKNOWN', where: v.id, evidence: v.summary, fix
+            }));
+        }
+        return deps.filter(d => d.outdated).map(d => ({
+            severity: 'LOW', where: `${d.groupId}:${d.artifactId}:${d.version}`, evidence: `Última versión: ${d.latestVersion}`,
+            fix: 'Actualice a la última versión estable, empezando por las librerías con vulnerabilidades.'
+        }));
+    }
+
+    function actionPop(a, t, s) {
+        const items = actionItems(a, t);
+        const dimension = s.dimensions.find(d => d.dimension === t.dimension);
+        const counts = {};
+        items.forEach(i => { counts[i.severity] = (counts[i.severity] ?? 0) + 1; });
+        const lines = Object.entries(counts).filter(([sev]) => POINTS[sev] > 0)
+            .sort(([x], [y]) => POINTS[y] - POINTS[x])
+            .map(([sev, n]) => `<div><span>${n} × severidad ${esc((SEVERITY_LABEL[sev] ?? sev).toLowerCase())} (${POINTS[sev]} pts c/u)</span><b>${n * POINTS[sev]}</b></div>`)
+            .join('');
+        const cap = t.ruleId === 'DEP-01' ? 25 : t.ruleId === 'DEP-02' ? 20 : RULE_CAP[t.dimension];
+        const capLine = t.capped ? `<div><span>Tope de la regla (para que un problema repetido no tape a los demás)</span><b>máx. ${cap}</b></div>` : '';
+        return `${popHeader(t.title, t.ruleId)}
+            <div class="pop-label">Por qué resta puntos</div>
+            <div class="calc">
+                ${lines}${capLine}
+                <div class="total"><span>Resta a ${esc(dimension?.label ?? '')}</span><b>−${t.points} de 100</b></div>
+                <div><span>${esc(dimension?.label ?? '')} pesa ${dimension?.weight ?? '?'} % del total</span><b>+${t.globalImpact} pts al corregir</b></div>
+            </div>
+            ${popPlaces(items)}
+            ${popFix(items.find(i => i.fix)?.fix)}`;
+    }
+
+    // Limits from QualityThresholds.defaults()
+    const COMPLEXITY_LIMIT = 10, CLASS_LINES_LIMIT = 500, DEPENDENCIES_LIMIT = 7;
+
+    function hotspotPop(h, q) {
+        const vs = (value, limit) => value > limit
+            ? `<b style="color:var(--high)">${value} · supera el límite (${limit})</b>`
+            : `<b>${value} · dentro del límite (${limit})</b>`;
+        // the methods of this class (or its nested types) flagged for complexity
+        const complexMethods = (q.findings ?? [])
+            .filter(f => f.ruleId === 'QUA-03' && (f.componentId === h.id || String(f.componentId).startsWith(h.id + '.')))
+            .map(f => ({where: where(f.file, f.line), evidence: f.evidence}));
+        const fix = h.maxComplexity > COMPLEXITY_LIMIT
+            ? 'Empiece por el método más complejo: extraiga condiciones a métodos con nombre, use retornos tempranos o reemplace cadenas de if/switch por polimorfismo.'
+            : h.linesOfCode > CLASS_LINES_LIMIT
+                ? 'Divida la clase según sus responsabilidades.'
+                : 'Está dentro de los límites; aparece aquí porque es de las más complejas del proyecto. Vale la pena tenerla en cuenta al hacer cambios.';
+        return `<h4>${esc(simple(h.id))} <code>clase a vigilar</code></h4>
+            <p>Es una de las 5 clases con la complejidad más alta del proyecto (en empate, la más larga va primero).</p>
+            <div class="pop-label">Qué significan los valores</div>
+            <p><b style="color:var(--text)">cc</b> = complejidad ciclomática del método más complejo de la clase: cuántos caminos distintos puede seguir su código (1 más cada if, for, while, case, catch, ?:, && y ||). Cada camino es un caso que habría que probar.</p>
+            <p><b style="color:var(--text)">loc</b> = líneas de código de la clase, sin líneas en blanco ni comentarios.</p>
+            <div class="pop-label">Medición</div>
+            <div class="calc">
+                <div><span>Complejidad máxima (cc)</span>${vs(h.maxComplexity, COMPLEXITY_LIMIT)}</div>
+                <div><span>Complejidad promedio por método</span><b>${h.averageComplexity}</b></div>
+                <div><span>Líneas de código (loc)</span>${vs(h.linesOfCode, CLASS_LINES_LIMIT)}</div>
+                <div><span>Métodos y constructores</span><b>${h.methods}</b></div>
+                ${h.dependencies ? `<div><span>Dependencias inyectadas</span>${vs(h.dependencies, DEPENDENCIES_LIMIT)}</div>` : ''}
+                ${h.dependents ? `<div><span>Componentes que la usan</span><b>${h.dependents}</b></div>` : ''}
+            </div>
+            ${complexMethods.length ? popPlaces(complexMethods, 'Métodos que superan el límite (QUA-03)') : popPlaces([{where: where(h.file, h.line)}], 'Archivo')}
+            ${popFix(fix)}`;
+    }
+
+    function findingPop(f, dimensionKey) {
+        const points = POINTS[f.severity] ?? 0;
+        return `${popHeader(f.title, f.ruleId)}
+            ${popPlaces([{where: where(f.file, f.line), evidence: f.evidence}], 'Evidencia')}
+            <div class="pop-label">Impacto en el Score</div>
+            <div class="calc"><div><span>Severidad ${esc((SEVERITY_LABEL[f.severity] ?? f.severity).toLowerCase())} en ${esc(DIMENSION_LABEL[dimensionKey] ?? '')}</span><b>−${points} pts</b></div></div>
+            ${popFix(f.recommendation)}`;
+    }
 
     // ------------------------------------------------------------------ cards
     function scoreCard(a, name) {
@@ -248,18 +511,26 @@
         const actions = s.topActions.map(t => ({
             lead: dot(t.severity),
             text: `${esc(t.title)}<small>${esc(t.ruleId)} · ${t.findings} hallazgo${t.findings === 1 ? '' : 's'}</small>`,
-            meta: `+${t.globalImpact} pts`
+            meta: `+${t.globalImpact} pts`,
+            pop: actionPop(a, t, s)
         }));
-        return card({brand: `BrainCell · ${name}`, tag: 'BRAINCELL SCORE', body: `
-            <div class="hero">
-                <div class="value" style="color:${scoreColor(s.score)}">${s.score}<small>/100</small></div>
-                <div class="caption"><strong>${esc(s.label)}</strong>Estado técnico general</div>
-                <div class="grade" style="color:${scoreColor(s.score)}">${esc(s.grade)}</div>
-            </div>
-            ${section('Dimensiones')}
-            ${list(dims)}
-            ${section('Qué corregir primero')}
-            ${actions.length ? list(actions, 5) : empty('No hay descuentos: el proyecto no tiene hallazgos.')}`});
+        // Shown alone at first, so it uses the full width: score and dimensions on the left, actions on the right
+        return card({tag: 'BRAINCELL SCORE', meta: `${s.score}/100 · ${s.grade}`, body: `
+            <div class="split">
+                <div class="pane">
+                    <div class="hero">
+                        <div class="value" style="color:${scoreColor(s.score)}">${s.score}<small>/100</small></div>
+                        <div class="caption"><strong>${esc(s.label)}</strong>Estado técnico general</div>
+                        <div class="grade" style="color:${scoreColor(s.score)}">${esc(s.grade)}</div>
+                    </div>
+                    ${section('Dimensiones')}
+                    ${list(dims)}
+                </div>
+                <div class="pane">
+                    ${section('Qué corregir primero')}
+                    ${actions.length ? list(actions, 5) : empty('No hay descuentos: el proyecto no tiene hallazgos.')}
+                </div>
+            </div>`});
     }
 
     function projectCard(a, name) {
@@ -280,7 +551,7 @@
         }
         const extensions = Object.entries(r.countByExtension ?? {}).slice(0, 4)
             .map(([ext, n]) => `${esc(ext)} <b>${n}</b>`);
-        return card({brand: `BrainCell · ${name}`, tag: 'PROYECTO', extraClass: p.springBoot ? '' : 'notice', body: `
+        return card({tag: 'PROYECTO', meta: `${num(r.totalFiles)} archivos`, extraClass: p.springBoot ? '' : 'notice', body: `
             ${p.springBoot ? '' : `<div class="empty">${icon('alert')}${esc(p.message)}</div>`}
             ${section('Tecnología')}
             ${chips(tags)}
@@ -297,7 +568,7 @@
         const flows = (a.views?.endpointFlows ?? []).map(f => ({
             icon: 'server', text: esc(f.controllerName), meta: `${f.endpoints.length} endpoint${f.endpoints.length === 1 ? '' : 's'}`
         }));
-        return card({brand: `BrainCell · ${name}`, tag: 'ARQUITECTURA', body: `
+        return card({tag: 'ARQUITECTURA', meta: `${arch.summary.components} componentes`, body: `
             ${section('Componentes detectados')}
             ${chips(kinds)}
             ${section('Controllers')}
@@ -313,7 +584,7 @@
             meta: simple(e.controllerId)
         }));
         const secured = endpoints.filter(e => e.securityAnnotations?.length).length;
-        return card({brand: `BrainCell · ${name}`, tag: 'ENDPOINTS', body: `
+        return card({tag: 'ENDPOINTS', meta: `${endpoints.length} rutas`, body: `
             ${chips([`<b>${endpoints.length}</b> rutas`, `<b>${secured}</b> con anotación de seguridad`])}
             ${list(rows, 7)}`});
     }
@@ -323,12 +594,14 @@
         if (!q) return '';
         const s = q.summary;
         const hotspots = q.hotspots.slice(0, 5).map(h => ({
-            icon: 'flame', text: esc(simple(h.id)), meta: `cc ${h.maxComplexity} · ${h.linesOfCode} loc`
+            icon: 'flame', text: esc(simple(h.id)), meta: `cc ${h.maxComplexity} · ${h.linesOfCode} loc`,
+            pop: hotspotPop(h, q)
         }));
         const findings = q.findings.map(f => ({
-            lead: dot(f.severity), text: `${esc(f.title)}<small>${esc(f.evidence)}</small>`, meta: f.ruleId
+            lead: dot(f.severity), text: `${esc(f.title)}<small>${esc(f.evidence)}</small>`, meta: f.ruleId,
+            pop: findingPop(f, f.dimension)
         }));
-        return card({brand: `BrainCell · ${name}`, tag: 'CALIDAD', body: `
+        return card({tag: 'CALIDAD', meta: `${q.findings.length} hallazgos`, body: `
             ${chips([`<b>${num(s.linesOfCode)}</b> líneas`, `<b>${s.classes}</b> clases`, `<b>${s.methods}</b> métodos`,
                 `Complejidad media <b>${s.averageMethodComplexity}</b>`, `Máxima <b>${s.maxMethodComplexity}</b>`,
                 `<b>${s.circularDependencies}</b> ciclos`, `<b>${s.duplicatedBlocks}</b> duplicados`])}
@@ -344,10 +617,11 @@
         const rows = sec.findings.map(f => ({
             lead: dot(f.severity),
             text: `${esc(f.title)}<small>${esc(fileName(f.file))}${f.line ? ':' + f.line : ''}</small>`,
-            meta: f.ruleId
+            meta: f.ruleId,
+            pop: findingPop(f, 'SECURITY')
         }));
         const severities = bySeverityChips(sec.summary.bySeverity);
-        return card({brand: `BrainCell · ${name}`, tag: 'SEGURIDAD', body: `
+        return card({tag: 'SEGURIDAD', meta: `${sec.summary.totalFindings} hallazgos`, body: `
             ${chips([`<b>${sec.summary.totalFindings}</b> hallazgos`, ...severities])}
             ${rows.length ? list(rows, 6) : empty('Sin hallazgos de seguridad estáticos.')}`});
     }
@@ -364,7 +638,7 @@
         const outdated = report.dependencies.filter(d => d.outdated && !d.vulnerabilities.length).map(d => ({
             icon: 'package', text: `${esc(d.artifactId)} <small>${esc(d.version)}</small>`, meta: `→ ${d.latestVersion}`
         }));
-        return card({brand: `BrainCell · ${name}`, tag: 'DEPENDENCIAS', body: `
+        return card({tag: 'DEPENDENCIAS', meta: `${s.vulnerableDependencies} vulnerables`, body: `
             ${chips([`<b>${s.analyzedDependencies}</b> analizadas`, `<b>${s.vulnerableDependencies}</b> vulnerables`,
                 `<b>${s.totalVulnerabilities}</b> vulnerabilidades`, `<b>${s.outdatedDependencies}</b> desactualizadas`])}
             ${section('Vulnerables')}
@@ -384,7 +658,7 @@
         }));
         // drivers come as "group:artifact:version"
         const drivers = (data.jdbcDrivers ?? []).map(d => esc(String(d).split(':')[1] ?? d));
-        return card({brand: `BrainCell · ${name}`, tag: 'BASE DE DATOS', body: `
+        return card({tag: 'BASE DE DATOS', meta: `${entities.length} entidades`, body: `
             ${chips([`<b>${entities.length}</b> entidades`, `<b>${data.repositories.length}</b> repositorios`,
                 `<b>${data.sqlFiles?.length ?? 0}</b> scripts SQL`, ...drivers])}
             ${section('Entidades')}
@@ -392,21 +666,189 @@
             ${datasources.length ? section('Datasources') + list(datasources, 3) : ''}`});
     }
 
+    // ------------------------------------------------------------------ popover behaviour
+    // Hover or focus a row to read why it is there; tap (touch) pins it; Escape or a tap elsewhere closes it
+    const popover = document.getElementById('popover');
+    let popRow = null;
+    let pinned = false;
+    let hideTimer;
+
+    function placePopover() {
+        if (!popRow) return;
+        const rect = popRow.getBoundingClientRect();
+        const width = popover.offsetWidth, height = popover.offsetHeight, margin = 12;
+        let top = rect.bottom + 8;
+        if (top + height > innerHeight - margin && rect.top - height - 8 > margin) top = rect.top - height - 8;
+        top = Math.max(margin, Math.min(top, innerHeight - height - margin));
+        const left = Math.max(margin, Math.min(rect.left + rect.width / 2 - width / 2, innerWidth - width - margin));
+        popover.style.top = `${top}px`;
+        popover.style.left = `${left}px`;
+    }
+
+    function showPopover(row) {
+        clearTimeout(hideTimer);
+        const html = popContent.get(row.dataset.pop);
+        if (!html) return;
+        if (popRow && popRow !== row) popRow.classList.remove('active');
+        popRow = row;
+        row.classList.add('active');
+        popover.innerHTML = html;
+        popover.style.setProperty('--pc', getComputedStyle(row).getPropertyValue('--c').trim() || 'var(--accent)');
+        popover.scrollTop = 0;
+        placePopover();
+        popover.classList.add('show');
+    }
+
+    function hidePopover(delay = 0) {
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => {
+            popover.classList.remove('show');
+            popRow?.classList.remove('active');
+            popRow = null;
+            pinned = false;
+        }, delay);
+    }
+
+    document.addEventListener('pointerover', (event) => {
+        if (event.pointerType === 'touch') return;
+        const row = event.target.closest('.row.has-pop');
+        if (row && !pinned) showPopover(row);
+        else if (event.target.closest('#popover')) clearTimeout(hideTimer);
+    });
+    document.addEventListener('pointerout', (event) => {
+        if (event.pointerType === 'touch' || pinned) return;
+        const leaving = event.target.closest('.row.has-pop, #popover');
+        const entering = event.relatedTarget?.closest?.('.row.has-pop, #popover');
+        if (leaving && leaving !== entering && !(entering && entering.id === 'popover') && !(leaving.id === 'popover' && entering === popRow)) {
+            hidePopover(150);
+        }
+    });
+    document.addEventListener('click', (event) => {
+        const row = event.target.closest('.row.has-pop');
+        if (row) {
+            if (pinned && popRow === row) {
+                hidePopover();
+            } else {
+                showPopover(row);
+                pinned = true;
+            }
+        } else if (!event.target.closest('#popover')) {
+            hidePopover();
+        }
+    });
+    document.addEventListener('focusin', (event) => {
+        const row = event.target.closest?.('.row.has-pop');
+        if (row) showPopover(row);
+    });
+    document.addEventListener('focusout', (event) => {
+        if (event.target.closest?.('.row.has-pop') && !pinned) hidePopover(100);
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') hidePopover();
+        if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('.row.has-pop')) {
+            event.preventDefault();
+            showPopover(event.target);
+            pinned = true;
+        }
+    });
+    window.addEventListener('scroll', placePopover, {passive: true});
+    window.addEventListener('resize', placePopover);
+
     function render(analysis) {
-        const name = String(analysis.repository?.url ?? '').replace(/\.git$/, '').replace(/\/$/, '').split('/').pop() || 'Proyecto';
-        document.getElementById('cards').innerHTML = [
-            scoreCard, projectCard, qualityCard, securityCard, dependenciesCard, architectureCard, endpointsCard, dataCard
-        ].map(build => {
+        popContent.clear();
+        hidePopover();
+        const url = String(analysis.repository?.url ?? '');
+        const name = url.replace(/\.git$/, '').replace(/\/$/, '').split('/').pop() || 'Proyecto';
+        // The project is named once here instead of on every card (textContent: no HTML from the repository)
+        document.getElementById('project-name').textContent = name;
+        const link = document.getElementById('project-url');
+        link.textContent = url.replace(/^https:\/\//, '');
+        link.href = /^https:\/\//.test(url) ? url : '#';
+        document.getElementById('project').hidden = false;
+        const build = (builder) => {
             try {
-                return build(analysis, name);
+                return builder(analysis, name);
             } catch (error) {
-                console.warn('Card failed', build.name, error);
+                console.warn('Card failed', builder.name, error);
                 return '';
             }
-        }).join('');
+        };
+        // The score goes first and alone; without one (not a Spring Boot app) the project card takes its place
+        let primary = build(scoreCard);
+        let others = [projectCard, qualityCard, securityCard, dependenciesCard, architectureCard, endpointsCard, dataCard];
+        if (!primary) {
+            primary = build(projectCard);
+            others = others.slice(1);
+        }
+        document.getElementById('score-slot').innerHTML = primary;
+
+        const holder = document.createElement('div');
+        holder.innerHTML = others.map(build).join('');
+        renderedCards = [...holder.querySelectorAll('.card')];
+        renderedCards.forEach((element, index) => element.style.setProperty('--i', index));
+        setExpanded(false);
+        columnCount = 0;
+        layoutCards();
+        document.getElementById('more-wrap').hidden = renderedCards.length === 0;
         document.getElementById('result').textContent = JSON.stringify(analysis, null, 2);
         document.getElementById('raw').hidden = false;
     }
+
+    // ------------------------------------------------------------------ "Mostrar más"
+    const details = document.getElementById('details');
+    const moreButton = document.getElementById('more-button');
+
+    function setExpanded(expanded) {
+        moreButton.setAttribute('aria-expanded', String(expanded));
+        moreButton.querySelector('span').textContent = expanded ? 'Mostrar menos' : 'Mostrar más';
+        details.classList.remove('done');
+        details.classList.toggle('open', expanded);
+        details.inert = !expanded;
+        for (const element of renderedCards) {
+            element.classList.remove('reveal');
+            if (expanded) {
+                void element.offsetWidth; // restart the animation every time the section opens
+                element.classList.add('reveal');
+            }
+        }
+    }
+
+    moreButton.addEventListener('click', () => setExpanded(moreButton.getAttribute('aria-expanded') !== 'true'));
+    // once open, let the card shadows show outside the animated container
+    details.addEventListener('transitionend', (event) => {
+        if (event.target === details && details.classList.contains('open')) details.classList.add('done');
+    });
+
+    // ------------------------------------------------------------------ masonry
+    const MAX_COLUMNS = 2;
+    const SINGLE_COLUMN_BELOW = 760;
+    let renderedCards = [];
+    let columnCount = 0;
+
+    // Cards are placed in order, each into the currently shortest column: the reading order stays
+    // left to right, top to bottom, and no card is stretched to the height of its neighbours
+    function layoutCards() {
+        const container = document.getElementById('cards');
+        const count = container.clientWidth < SINGLE_COLUMN_BELOW ? 1 : MAX_COLUMNS;
+        if (count === columnCount && container.children.length) return;
+        columnCount = count;
+        const columns = Array.from({length: count}, () => {
+            const column = document.createElement('div');
+            column.className = 'masonry-col';
+            return column;
+        });
+        container.replaceChildren(...columns);
+        for (const element of renderedCards) {
+            const shortest = columns.reduce((a, b) => (b.offsetHeight < a.offsetHeight ? b : a));
+            shortest.appendChild(element);
+        }
+    }
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(layoutCards, 120);
+    });
 
     // ------------------------------------------------------------------ form
     const form = document.getElementById('analyze-form');
@@ -422,6 +864,11 @@
         status.className = '';
         status.textContent = 'Analizando repositorio, puede tardar unos segundos...';
         document.getElementById('cards').innerHTML = '';
+        document.getElementById('score-slot').innerHTML = '';
+        document.getElementById('project').hidden = true;
+        document.getElementById('more-wrap').hidden = true;
+        renderedCards = [];
+        setExpanded(false);
         document.getElementById('raw').hidden = true;
         const started = performance.now();
 
