@@ -3,6 +3,8 @@ package com.braincell.service;
 import com.braincell.fixtures.ShopFixture;
 import com.braincell.model.ProjectAnalysis;
 import com.braincell.service.architecture.ArchitectureAnalyzer;
+import com.braincell.service.quality.QualityAnalyzer;
+import com.braincell.service.score.ScoreCalculator;
 import com.braincell.service.view.AnalysisViewBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -28,7 +30,7 @@ class ProjectAnalysisServiceTest {
     private final GitService git = mock(GitService.class);
     private final ProjectAnalysisService service = new ProjectAnalysisService(git,
             new FileInventoryService(), new ProjectDetectorService(), maven, dependencySecurity,
-            new ArchitectureAnalyzer(), securityAnalyzer(), new AnalysisViewBuilder(), 1, Duration.ofMillis(100));
+            new ArchitectureAnalyzer(), securityAnalyzer(), new QualityAnalyzer(), new ScoreCalculator(), new AnalysisViewBuilder(), 1, Duration.ofMillis(100));
 
     @Test
     void rejectsAnalysesWhenTheOnlySlotIsBusy() throws Exception {
@@ -66,6 +68,9 @@ class ProjectAnalysisServiceTest {
         assertThat(analysis.views().endpointFlows()).hasSize(1);
         assertThat(analysis.views().dependencies()).isNull();
         assertThat(analysis.security().findings()).isNotEmpty();
+        assertThat(analysis.quality()).isNotNull();
+        assertThat(analysis.score().score()).isBetween(0, 100);
+        assertThat(analysis.score().dimensions()).hasSize(4);
         // no pom.xml in the fixture: nothing is resolved against Maven Central or OSV
         verifyNoInteractions(maven, dependencySecurity);
     }
@@ -88,6 +93,8 @@ class ProjectAnalysisServiceTest {
         assertThat(analysis.repository().totalFiles()).isEqualTo(4);
         assertThat(analysis.architecture()).isNull();
         assertThat(analysis.security()).isNull();
+        assertThat(analysis.quality()).isNull();
+        assertThat(analysis.score()).isNull();
         assertThat(analysis.views().endpointFlows()).isEmpty();
     }
 }

@@ -1,6 +1,8 @@
 package com.braincell.model;
 
 import com.braincell.model.architecture.ArchitectureModel;
+import com.braincell.model.quality.QualityReport;
+import com.braincell.model.score.BrainCellScore;
 import com.braincell.model.security.SecurityReport;
 import com.braincell.model.view.AnalysisViews;
 
@@ -12,8 +14,10 @@ import java.util.List;
 public record ProjectAnalysis(
         RepositoryInfo repository,
         ProjectDetection project,
+        BrainCellScore score,
         ArchitectureModel architecture,
         AnalysisViews views,
         SecurityReport security,
+        QualityReport quality,
         List<String> warnings
 ) {}

@@ -2,10 +2,14 @@ package com.braincell.service;
 
 import com.braincell.model.*;
 import com.braincell.model.architecture.ArchitectureModel;
+import com.braincell.model.quality.QualityReport;
+import com.braincell.model.score.BrainCellScore;
 import com.braincell.model.security.SecurityReport;
 import com.braincell.model.view.AnalysisViews;
 import com.braincell.model.view.DependenciesView;
 import com.braincell.service.architecture.ArchitectureAnalyzer;
+import com.braincell.service.quality.QualityAnalyzer;
+import com.braincell.service.score.ScoreCalculator;
 import com.braincell.service.security.SecurityAnalyzerService;
 import com.braincell.service.security.SecurityContext;
 import com.braincell.service.source.ConfigIndex;
@@ -38,6 +42,8 @@ public class ProjectAnalysisService {
     private final DependencySecurityService dependencySecurityService;
     private final ArchitectureAnalyzer architectureAnalyzer;
     private final SecurityAnalyzerService securityAnalyzerService;
+    private final QualityAnalyzer qualityAnalyzer;
+    private final ScoreCalculator scoreCalculator;
     private final AnalysisViewBuilder viewBuilder;
     private final Semaphore analysisSlots;
     private final Duration queueTimeout;
@@ -49,6 +55,8 @@ public class ProjectAnalysisService {
                                   DependencySecurityService dependencySecurityService,
                                   ArchitectureAnalyzer architectureAnalyzer,
                                   SecurityAnalyzerService securityAnalyzerService,
+                                  QualityAnalyzer qualityAnalyzer,
+                                  ScoreCalculator scoreCalculator,
                                   AnalysisViewBuilder viewBuilder,
                                   @Value("${braincell.analysis.max-concurrent:1}") int maxConcurrent,
                                   @Value("${braincell.analysis.queue-timeout:60s}") Duration queueTimeout) {
@@ -61,6 +69,8 @@ public class ProjectAnalysisService {
         this.dependencySecurityService = dependencySecurityService;
         this.architectureAnalyzer = architectureAnalyzer;
         this.securityAnalyzerService = securityAnalyzerService;
+        this.qualityAnalyzer = qualityAnalyzer;
+        this.scoreCalculator = scoreCalculator;
         this.viewBuilder = viewBuilder;
     }
 
@@ -113,7 +123,7 @@ public class ProjectAnalysisService {
             // only the inventory and the dependency check apply to projects that are not Spring Boot apps
             AnalysisViews views = new AnalysisViews(List.of(), null,
                     modules.isEmpty() ? null : new DependenciesView(modules, dependencySecurity));
-            return new ProjectAnalysis(repository, detection, null, views, null, warnings);
+            return new ProjectAnalysis(repository, detection, null, null, views, null, null, warnings);
         }
 
         ConfigIndex config = ConfigIndex.build(root, files);
@@ -122,8 +132,10 @@ public class ProjectAnalysisService {
         ArchitectureModel architecture = architectureAnalyzer.analyze(sources, OpenApiSpecs.build(root, files));
         SecurityReport security = securityAnalyzerService.analyze(
                 new SecurityContext(sources, config, architecture, modules));
+        QualityReport quality = qualityAnalyzer.analyze(sources, architecture);
+        BrainCellScore score = scoreCalculator.calculate(quality, security, dependencySecurity);
         AnalysisViews views = viewBuilder.build(architecture, files, config, modules, dependencySecurity);
 
-        return new ProjectAnalysis(repository, detection, architecture, views, security, warnings);
+        return new ProjectAnalysis(repository, detection, score, architecture, views, security, quality, warnings);
     }
 }

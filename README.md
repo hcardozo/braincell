@@ -27,10 +27,18 @@ Recibe la URL de un repositorio Git, lo clona y construye un modelo del proyecto
    se muestran como `user:****@`.
 6. **Vulnerabilidades: OSV.dev. Versiones, POMs padre y BOMs: Maven Central.** Si un servicio externo falla,
    el análisis devuelve un resultado parcial con `warnings`.
-7. **Solo se analizan aplicaciones Spring Boot.** La marca obligatoria es una clase con `@SpringBootApplication`
-   (o `@EnableAutoConfiguration`). Si falta, `project.springBoot` es `false` y `project.message` trae un
-   mensaje único de "no es Spring Boot". Solo se devuelven el inventario y las dependencias, y la página web
-   muestra el mensaje destacado.
+7. **Solo se analizan aplicaciones Spring Boot.**
+   - **Cuándo un proyecto cuenta como Spring Boot:** cuando su código Java usa Spring Boot de cualquier forma:
+     - las anotaciones `@SpringBootApplication`, `@EnableAutoConfiguration` o `@SpringBootConfiguration`;
+     - `SpringApplication.run` o `new SpringApplicationBuilder()` (así arranca WebGoat, que no tiene
+       `@SpringBootApplication`);
+     - cualquier import de `org.springframework.boot`.
+   - **Si no cuenta:** `project.springBoot` es `false` y `project.message` trae el mensaje de "no es Spring
+     Boot". Solo se devuelven el inventario y las dependencias, y la página web muestra el mensaje destacado.
+   - **Búsqueda previa de texto:** antes de parsear se busca texto de Spring Boot en los archivos. Así un
+     repositorio que no usa Spring Boot (por ejemplo, guava, con 3.277 clases) se descarta sin leerlo entero.
+   - **Codificación:** los archivos se leen de forma tolerante, porque los proyectos antiguos suelen estar en
+     ISO-8859-1 y no en UTF-8.
 8. **Alcance del MVP:**
    - dependencias directas y las gestionadas por BOM (no transitivas);
    - Gradle se detecta pero no se analiza;
@@ -103,6 +111,8 @@ views
                  datasources por perfil, scripts SQL / migraciones, drivers JDBC                (sección "BD / DBA")
   dependencies   módulos Maven + reporte de vulnerabilidades (null si no es Maven)             (sección "Dependencias")
 security       summary (por severidad y categoría) + findings (con file, line, componentId)    (sección "Seguridad")
+quality        summary, hotspots, cycles y findings (QUA-01…QUA-08); null si no es Spring Boot  (sección "Calidad")
+score          BrainCell Score 0–100: dimensions (con deductions), topActions; null si no es Spring Boot
 warnings       advertencias generales (por ejemplo, proyecto Gradle o configuración ilegible)
 ```
 
@@ -212,6 +222,63 @@ y armar los hallazgos con `Findings`. Si una regla falla, se registra en el log 
 
 ---
 
+## Reglas de calidad (Code Quality Analyzer)
+
+Alimenta dos dimensiones del BrainCell Score (Plan de Trabajo, Tabla 12): **Arquitectura** (respeto de capas,
+ciclos, acoplamiento) y **Calidad del código** (tamaño, complejidad, duplicación). Cada hallazgo trae el valor
+medido y el umbral (`evidence`) para que cada punto perdido del Score remita a un hallazgo concreto.
+
+| Regla | Dimensión | Detecta | Severidad |
+|---|---|---|---|
+| QUA-01 | CODE | Clase con más de 500 líneas de código (sin blancos ni comentarios) | MEDIUM; HIGH > 1000 |
+| QUA-02 | CODE | Método con más de 50 líneas de código | LOW; MEDIUM > 100 |
+| QUA-03 | CODE | Complejidad ciclomática (McCabe) mayor a 10 | MEDIUM; HIGH > 20 |
+| QUA-04 | CODE | Inyección por campo (`@Autowired` en el atributo) | LOW |
+| QUA-05 | ARCHITECTURE | Violación de capas: controller → repositorio; servicio/repositorio → controller; repositorio → servicio | MEDIUM / HIGH |
+| QUA-06 | ARCHITECTURE | Dependencia circular por inyección (Tarjan); se reporta como camino `A → B → A` | HIGH |
+| QUA-07 | ARCHITECTURE | Más de 7 dependencias inyectadas (componentes + beans externos) | MEDIUM; HIGH > 12 |
+| QUA-08 | CODE | Duplicación básica: métodos de 8+ líneas con el mismo cuerpo, ignorando formato y comentarios | LOW; MEDIUM con 3+ copias |
+
+- **Complejidad:** 1 + `if`, `for`, `while`, `do`, cada etiqueta `case`, `catch`, `?:`, `&&` y `||`. Las lambdas
+  cuentan en su método; las clases anónimas y anidadas se miden aparte.
+- **Se excluye** el código anotado con `@Generated`.
+- **Respuesta:** `quality.summary` (totales, complejidad media/máxima, conteos por severidad, dimensión y regla),
+  `quality.hotspots` (las 10 clases más complejas/extensas), `quality.cycles` y `quality.findings`.
+- **Umbrales:** `QualityThresholds.defaults()`; las pruebas usan umbrales propios.
+- **Validación real:** `spring-petclinic` (25 clases, 8,9 s) da 5 hallazgos QUA-05: sus controllers inyectan los
+  repositorios directamente, que es justo como está construido ese proyecto de ejemplo.
+
+---
+
+## BrainCell Score
+
+Índice de **0 a 100** con las cuatro dimensiones y los pesos de la Tabla 12 del Plan de Trabajo. Está en
+`ProjectAnalysis.score` (null si no es Spring Boot) y lo calcula `service/score/ScoreCalculator`.
+
+| Dimensión | Peso | Fuente | Tope por regla |
+|---|---|---|---|
+| Arquitectura | 30 % | Hallazgos QUA de dimensión ARCHITECTURE (capas, ciclos, acoplamiento) | 30 puntos |
+| Calidad del código | 25 % | Hallazgos QUA de dimensión CODE (tamaño, complejidad, duplicación, inyección por campo) | 30 puntos |
+| Seguridad del código | 20 % | Hallazgos SEC-01…SEC-08 | 40 puntos |
+| Dependencias | 25 % | DEP-01: vulnerabilidades OSV, tope 25 por dependencia. DEP-02: 2 puntos por dependencia desactualizada, tope 20 | — |
+
+- **Cálculo:** cada dimensión parte de 100 y resta por hallazgo según severidad: CRITICAL 20, HIGH 10,
+  MEDIUM 5, LOW 2, INFO 0. Una vulnerabilidad sin severidad publicada cuenta como UNKNOWN (5). La dimensión no
+  baja de 0. El total es el promedio ponderado, redondeado.
+- **Topes:** existen para que un mismo problema repetido no tape a los demás y para que un proyecto grande no
+  pierda puntos solo por su tamaño. `capped=true` indica que la regla llegó al tope.
+- **Dimensión sin datos:** si no hay `pom.xml` (por ejemplo, Gradle), Dependencias queda con `score=null` y
+  su peso se reparte en proporción (40 / 33,3 / 26,7). Las dependencias sin versión verificable no restan.
+- **Explicable:** cada `deduction` trae la regla, los hallazgos, los puntos que resta, `globalImpact` (puntos
+  del total que se recuperan al corregirla) y hasta 5 referencias (`archivo:línea` o coordenadas Maven).
+  `topActions` son las 5 de mayor impacto: qué corregir primero.
+- **Nota:** A 90–100 (Excelente), B 75–89 (Bueno), C 60–74 (Aceptable), D 40–59 (Deficiente), E 0–39 (Crítico).
+- **Calibración:** los pesos y puntos son iniciales (criterio experto, como dice el Plan) y se ajustan con
+  el corpus. Primeras mediciones (02/12): `spring-petclinic` **86 (B)**; `WebGoat`, que es inseguro a
+  propósito, **46 (D)**: Seguridad 18 y Calidad 36.
+
+---
+
 ## Configuración (`application.properties`)
 
 | Propiedad | Valor por defecto | Para qué |
@@ -228,9 +295,9 @@ y armar los hallazgos con `Findings`. Si una regla falla, se registra en el log 
 
 ## Cómo probar
 
-**Pruebas unitarias:** `./mvnw test` corre 56 pruebas sin red (lo externo se simula con Mockito). JaCoCo
+**Pruebas unitarias:** `./mvnw test` corre 57 pruebas sin red (lo externo se simula con Mockito). JaCoCo
 genera el reporte de cobertura en `target/site/jacoco/index.html`. Al 4 de noviembre la cobertura es de
-85,8 % de líneas y 70,1 % de ramas.
+85,9 % de líneas y 70,2 % de ramas.
 - **Fixture `src/test/resources/fixtures/shop`:** es una tienda de ejemplo que reúne:
   - un controller con Lombok, `@CrossOrigin` y una ruta definida por constante;
   - un servicio con interfaz y SQL concatenado;
@@ -302,10 +369,10 @@ genera el reporte de cobertura en `target/site/jacoco/index.html`. Al 4 de novie
 | Java Structure Analyzer | 05/10 – 09/10 | ✅ Tipos, métodos y herencia de componentes. Los campos solo se exponen en las entidades |
 | Spring Architecture Analyzer | 12/10 – 16/10 | ✅ Componentes, inyección, grafo de llamadas, endpoints (anotación, interfaz, OpenAPI), JPA |
 | Consolidación del Modelo | 19/10 – 23/10 | ✅ `ProjectAnalysis` con records y vistas por sección |
-| Code Quality Analyzer | 26/10 – 30/10 | ❌ |
+| Code Quality Analyzer | 26/10 – 30/10 | ✅ Entregado el 02/12 con atraso: 8 reglas (QUA-01…08), métricas y hotspots |
 | Security Analyzer (estático) | 02/11 – 06/11 | ✅ 8 reglas (6 acordadas y 2 opcionales) |
 | Dependency Security Analyzer | 09/11 – 13/11 | ✅ Adelantado |
-| BrainCell Score | 16/11 – 18/11 | ❌ |
+| BrainCell Score | 16/11 – 18/11 | ✅ Entregado el 02/12 con atraso: 4 dimensiones de la Tabla 12, deducciones explicables |
 | Knowledge Generator / Documentación | 19/11 – 01/12 | ❌ |
 | Integración, pruebas, sustentación, entrega | 02/12 – 18/12 | ❌ |
 
@@ -319,12 +386,12 @@ genera el reporte de cobertura en `target/site/jacoco/index.html`. Al 4 de novie
    - BD/DBA;
    - Dependencias;
    - Seguridad.
-2. **Code Quality Analyzer:**
+2. ~~**Code Quality Analyzer**~~ (hecho el 02/12, ver [Reglas de calidad](#reglas-de-calidad-code-quality-analyzer)):
    - tamaño de clases y métodos;
    - complejidad ciclomática;
    - inyección por campo;
    - controllers que acceden directo a repositorios (se puede sacar de `relations`).
-3. **BrainCell Score:** sobre `security`, `views.dependencies` y la calidad.
+3. ~~**BrainCell Score**~~ (hecho el 02/12, ver [BrainCell Score](#braincell-score)): sobre `security`, `views.dependencies` y la calidad.
 4. **Knowledge Generator y documentación:** una plantilla Markdown construida desde `ProjectAnalysis`.
 
 ## Limitaciones conocidas
