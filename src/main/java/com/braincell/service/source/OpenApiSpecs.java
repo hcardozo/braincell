@@ -52,7 +52,10 @@ public final class OpenApiSpecs {
             try {
                 Path path = root.resolve(file);
                 if (Files.size(path) <= MAX_SPEC_SIZE) {
-                    contents.put(file, Files.readString(path));
+                    String content = SourceFiles.read(path);
+                    if (content != null) {
+                        contents.put(file, content);
+                    }
                 }
             } catch (Exception e) {
                 specs.warnings.add("Could not read " + file + ": " + e.getMessage());

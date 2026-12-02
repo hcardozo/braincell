@@ -8,7 +8,6 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.ImportDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -40,10 +39,11 @@ public final class JavaSourceIndex {
         Map<String, String> sources = new LinkedHashMap<>();
         JavaSourceIndex index = new JavaSourceIndex();
         for (String file : javaFiles) {
-            try {
-                sources.put(file, Files.readString(root.resolve(file)));
-            } catch (Exception e) {
-                index.errors.add(new SourceParseError(file, "Could not read file: " + e.getMessage()));
+            String source = SourceFiles.read(root.resolve(file));
+            if (source == null) {
+                index.errors.add(new SourceParseError(file, "Could not read file"));
+            } else {
+                sources.put(file, source);
             }
         }
         index.parseAll(sources);

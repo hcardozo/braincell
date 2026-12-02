@@ -6,7 +6,6 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.nodes.*;
 
 import java.io.StringReader;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -54,10 +53,11 @@ public final class ConfigIndex {
         ConfigIndex index = new ConfigIndex();
         for (String file : allFiles) {
             if (isConfigFile(file)) {
-                try {
-                    contents.put(file, Files.readString(root.resolve(file)));
-                } catch (Exception e) {
-                    index.warnings.add("Could not read " + file + ": " + e.getMessage());
+                String content = SourceFiles.read(root.resolve(file));
+                if (content == null) {
+                    index.warnings.add("Could not read " + file);
+                } else {
+                    contents.put(file, content);
                 }
             }
         }

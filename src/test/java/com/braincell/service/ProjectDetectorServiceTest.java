@@ -5,6 +5,7 @@ import com.braincell.service.source.JavaSourceIndex;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -38,16 +39,37 @@ class ProjectDetectorServiceTest {
     }
 
     @Test
-    void recognizesSpringBootApplicationsByTheirMainClass() {
-        for (String annotation : List.of("@SpringBootApplication", "@org.springframework.boot.autoconfigure.EnableAutoConfiguration")) {
-            JavaSourceIndex sources = JavaSourceIndex.fromSources(Map.of("App.java",
-                    "package demo; " + annotation + " public class App {}"));
+    void recognizesTheDifferentWaysOfBootstrappingSpringBoot() {
+        List<String> applications = List.of(
+                "package demo; @SpringBootApplication public class App {}",
+                "package demo; @org.springframework.boot.autoconfigure.EnableAutoConfiguration public class App {}",
+                // WebGoat: no @SpringBootApplication, started with a builder
+                """
+                package demo;
+                public class Start {
+                    public static void main(String[] args) {
+                        new SpringApplicationBuilder().parent(ParentConfig.class).run(args);
+                    }
+                }
+                """,
+                "package demo; public class Start { void main(String[] a) { SpringApplication.run(Start.class, a); } }",
+                "package demo; import org.springframework.boot.context.properties.ConfigurationProperties; class Props {}");
+        for (String source : applications) {
+            ProjectDetection detection = detector.identify(detector.detect(List.of("pom.xml")),
+                    JavaSourceIndex.fromSources(Map.of("App.java", source)));
 
-            ProjectDetection detection = detector.identify(detector.detect(List.of("pom.xml")), sources);
-
-            assertThat(detection.springBoot()).as(annotation).isTrue();
+            assertThat(detection.springBoot()).as(source).isTrue();
             assertThat(detection.message()).isNull();
         }
+    }
+
+    @Test
+    void readsFilesThatAreNotUtf8(@TempDir Path root) throws Exception {
+        String source = "package demo; // configuración\n@SpringBootApplication public class App {}";
+        Files.write(root.resolve("App.java"), source.getBytes(StandardCharsets.ISO_8859_1));
+
+        assertThat(detector.mayBeSpringBoot(root, List.of("App.java"))).isTrue();
+        assertThat(JavaSourceIndex.build(root, List.of("App.java")).types()).hasSize(1);
     }
 
     @Test

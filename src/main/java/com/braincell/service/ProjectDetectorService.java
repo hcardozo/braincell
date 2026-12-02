@@ -3,9 +3,11 @@ package com.braincell.service;
 import com.braincell.model.ProjectDetection;
 import com.braincell.service.architecture.Annotations;
 import com.braincell.service.source.JavaSourceIndex;
+import com.braincell.service.source.SourceFiles;
+import com.github.javaparser.ast.expr.MethodCallExpr;
+import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
@@ -20,11 +22,15 @@ public class ProjectDetectorService {
     private static final Set<String> GRADLE_FILES = Set.of(
             "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts");
 
-    // Every Spring Boot application has a main class with one of these
-    private static final Set<String> SPRING_BOOT_ANNOTATIONS = Set.of("SpringBootApplication", "EnableAutoConfiguration");
+    // Applications bootstrap Spring Boot in different ways (WebGoat uses SpringApplicationBuilder and
+    // @EnableAutoConfiguration, without @SpringBootApplication), so any of these counts
+    private static final Set<String> SPRING_BOOT_ANNOTATIONS = Set.of(
+            "SpringBootApplication", "EnableAutoConfiguration", "SpringBootConfiguration");
+    private static final Set<String> SPRING_BOOT_BOOTSTRAP = Set.of("SpringApplication", "SpringApplicationBuilder");
+    private static final String SPRING_BOOT_PACKAGE = "org.springframework.boot";
 
-    static final String NOT_SPRING_BOOT = "El repositorio no es una aplicación Spring Boot: no tiene una clase"
-            + " anotada con @SpringBootApplication. BrainCell solo analiza aplicaciones Spring Boot.";
+    static final String NOT_SPRING_BOOT = "El repositorio no es una aplicación Spring Boot: su código Java no usa"
+            + " Spring Boot. BrainCell solo analiza aplicaciones Spring Boot.";
 
     public ProjectDetection detect(List<String> filePaths) {
         List<String> pomFiles = filePaths.stream()
@@ -55,28 +61,33 @@ public class ProjectDetectorService {
     }
 
     /**
-     * A Spring Boot application always has a class annotated with @SpringBootApplication
-     * (or @EnableAutoConfiguration); without it the project is not analyzed.
+     * The project is a Spring Boot application when its Java code uses Spring Boot: one of its
+     * bootstrap annotations, SpringApplication / SpringApplicationBuilder, or any org.springframework.boot import.
      */
     public ProjectDetection identify(ProjectDetection detection, JavaSourceIndex sources) {
-        boolean springBoot = sources.types().stream()
+        boolean annotated = sources.types().stream()
                 .anyMatch(t -> Annotations.simpleNames(t.declaration()).stream().anyMatch(SPRING_BOOT_ANNOTATIONS::contains));
-        return withSpringBoot(detection, springBoot);
+        boolean usesSpringBoot = sources.units().values().stream()
+                .anyMatch(unit -> unit.getImports().stream()
+                        .anyMatch(i -> i.getNameAsString().startsWith(SPRING_BOOT_PACKAGE))
+                        || unit.findAll(MethodCallExpr.class).stream()
+                        .anyMatch(c -> c.getScope().map(s -> SPRING_BOOT_BOOTSTRAP.contains(s.toString())).orElse(false))
+                        || unit.findAll(ObjectCreationExpr.class).stream()
+                        .anyMatch(c -> SPRING_BOOT_BOOTSTRAP.contains(c.getType().getNameAsString())));
+        return withSpringBoot(detection, annotated || usesSpringBoot);
     }
 
     /**
-     * Cheap text check done before parsing: when no file even mentions the annotations, the project
-     * cannot be a Spring Boot application and parsing thousands of files (e.g. a large library) is skipped.
+     * Cheap text check done before parsing: when no file even mentions Spring Boot, the project cannot
+     * be a Spring Boot application and parsing thousands of files (e.g. a large library) is skipped.
      */
     public boolean mayBeSpringBoot(Path root, List<String> javaFiles) {
         for (String file : javaFiles) {
-            try {
-                String source = Files.readString(root.resolve(file));
-                if (SPRING_BOOT_ANNOTATIONS.stream().anyMatch(source::contains)) {
-                    return true;
-                }
-            } catch (Exception e) {
-                // unreadable files are reported later by the parser
+            String source = SourceFiles.read(root.resolve(file));
+            if (source != null && (source.contains(SPRING_BOOT_PACKAGE)
+                    || SPRING_BOOT_ANNOTATIONS.stream().anyMatch(source::contains)
+                    || SPRING_BOOT_BOOTSTRAP.stream().anyMatch(source::contains))) {
+                return true;
             }
         }
         return false;
