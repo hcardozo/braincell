@@ -6,97 +6,145 @@
     <title>BrainCell</title>
     <style>
         :root {
-            --bg: #f6f7f9;
-            --surface: #ffffff;
-            --text: #1d2330;
-            --muted: #5f6b7a;
-            --border: #d6dbe1;
-            --accent: #2f6fdb;
-            --accent-text: #ffffff;
-            --error: #c0362c;
-            --warning: #b7791f;
-        }
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --bg: #14171c;
-                --surface: #1d2129;
-                --text: #e6e9ee;
-                --muted: #9aa4b2;
-                --border: #343a46;
-                --accent: #5b8ff0;
-                --accent-text: #0e1116;
-                --error: #f0786e;
-                --warning: #e0a84f;
-            }
+            --bg: #070b1a;
+            --card: #0e1530;
+            --card-border: #222c52;
+            --row: #111a3a;
+            --row-border: #1f2a50;
+            --chip: #18213f;
+            --chip-border: #2a3560;
+            --text: #e4e8f5;
+            --muted: #8a93b4;
+            --faint: #646d8f;
+            --accent: #8b7cf6;
+            --accent-soft: #a99df9;
+            --critical: #f87171;
+            --high: #fb923c;
+            --medium: #facc15;
+            --low: #60a5fa;
+            --info: #8a93b4;
+            --good: #4ade80;
+            --mono: ui-monospace, "JetBrains Mono", "Cascadia Code", Consolas, monospace;
         }
         * { box-sizing: border-box; }
         body {
             margin: 0;
-            background: var(--bg);
+            min-height: 100vh;
+            background: radial-gradient(ellipse at top, #121a3a 0%, var(--bg) 60%) fixed var(--bg);
             color: var(--text);
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-            line-height: 1.5;
+            font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.45;
         }
-        main { max-width: 960px; margin: 0 auto; padding: 32px 16px; }
-        h1 { margin: 0 0 4px; font-size: 1.6rem; }
-        p.subtitle { margin: 0 0 24px; color: var(--muted); }
+        main { max-width: 1180px; margin: 0 auto; padding: 32px 16px 64px; }
+
+        /* ---------- header + form ---------- */
+        .top { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+        .top h1 { margin: 0; font-size: 1.35rem; font-weight: 600; letter-spacing: -0.01em; }
+        .top svg { color: var(--accent); }
+        p.subtitle { margin: 0 0 20px; color: var(--muted); }
         form {
             display: grid;
-            gap: 12px;
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 8px;
+            grid-template-columns: 2fr 1fr auto;
+            gap: 10px;
+            align-items: end;
+            background: var(--card);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
             padding: 16px;
         }
-        label { display: grid; gap: 4px; font-size: 0.9rem; color: var(--muted); }
+        label { display: grid; gap: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em;
+            text-transform: uppercase; color: var(--muted); }
         input {
-            font: inherit;
-            padding: 8px 10px;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            background: var(--bg);
-            color: var(--text);
-            width: 100%;
+            font: inherit; font-family: Inter, system-ui, sans-serif; font-size: 14px; letter-spacing: normal;
+            text-transform: none; padding: 10px 12px; border: 1px solid var(--chip-border); border-radius: 10px;
+            background: var(--row); color: var(--text); width: 100%;
         }
+        input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
         button {
-            font: inherit;
-            font-weight: 600;
-            justify-self: start;
-            padding: 8px 20px;
-            border: none;
-            border-radius: 6px;
-            background: var(--accent);
-            color: var(--accent-text);
-            cursor: pointer;
+            font: inherit; font-weight: 600; padding: 10px 22px; border: none; border-radius: 10px;
+            background: var(--accent); color: #0b0f22; cursor: pointer;
         }
         button:disabled { opacity: 0.6; cursor: progress; }
-        #status { margin: 16px 0 8px; color: var(--muted); min-height: 1.5em; }
-        #status.error { color: var(--error); }
-        #notice {
-            margin: 0 0 16px;
-            padding: 12px 16px;
-            border: 1px solid var(--warning);
-            border-left-width: 4px;
-            border-radius: 8px;
-            background: var(--surface);
+        @media (max-width: 720px) { form { grid-template-columns: 1fr; } button { justify-self: start; } }
+        #status { margin: 14px 2px; color: var(--muted); min-height: 1.4em; font-family: var(--mono); font-size: 12px; }
+        #status.error { color: var(--critical); }
+
+        /* ---------- cards ---------- */
+        #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 18px; }
+        .card {
+            background: linear-gradient(180deg, #111939 0%, var(--card) 100%);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+            overflow: hidden;
+            display: flex; flex-direction: column;
         }
-        #notice[hidden] { display: none; }
-        pre {
-            margin: 0;
-            padding: 16px;
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            overflow: auto;
-            max-height: 70vh;
-            font-size: 0.85rem;
+        .card.wide { grid-column: 1 / -1; }
+        .card-head {
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            padding: 14px 18px; border-bottom: 1px solid var(--card-border);
         }
-        pre:empty { display: none; }
+        .brand { display: flex; align-items: center; gap: 8px; font-weight: 500; min-width: 0; }
+        .brand svg { color: var(--accent); flex: none; }
+        .brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tag { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--muted); white-space: nowrap; }
+        .card-body { padding: 16px 18px 18px; display: grid; gap: 14px; }
+        .hero {
+            display: flex; align-items: center; gap: 14px; padding: 14px 16px;
+            background: var(--row); border: 1px solid var(--chip-border); border-radius: 12px;
+        }
+        .hero .value { font-size: 2.2rem; font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+        .hero .value small { font-size: 0.95rem; color: var(--muted); font-weight: 400; }
+        .hero .caption { color: var(--muted); }
+        .hero .caption strong { color: var(--text); font-weight: 500; display: block; }
+        .grade {
+            margin-left: auto; font-family: var(--mono); font-weight: 600; font-size: 1.1rem;
+            width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+            border: 1px solid currentColor;
+        }
+        .section { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--faint);
+            text-transform: uppercase; margin-bottom: -6px; }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chip {
+            font-size: 13px; color: #c3c9e2; padding: 6px 12px; border-radius: 999px;
+            background: var(--chip); border: 1px solid var(--chip-border); white-space: nowrap;
+        }
+        .chip b { color: var(--text); font-weight: 600; }
+        .list { border: 1px solid var(--row-border); border-radius: 12px; overflow: hidden; background: var(--row); }
+        .row {
+            display: flex; align-items: center; gap: 10px; padding: 11px 14px;
+            border-top: 1px solid var(--row-border);
+        }
+        .row:first-child { border-top: none; }
+        .row svg { color: var(--muted); flex: none; }
+        .row .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .row .text small { display: block; color: var(--faint); font-size: 12px; margin-top: 1px;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .row .meta { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; flex: none; }
+        .row.more { color: var(--faint); font-size: 12px; justify-content: center; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+        .method { font-family: var(--mono); font-size: 11px; font-weight: 600; width: 52px; flex: none; }
+        .bar { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; width: 70px; flex: none; }
+        .bar i { display: block; height: 100%; border-radius: 3px; }
+        .empty { color: var(--muted); padding: 12px 14px; background: var(--row); border: 1px dashed var(--row-border);
+            border-radius: 12px; display: flex; gap: 8px; align-items: center; }
+        .empty svg { color: var(--good); }
+        .notice { border-color: var(--medium); }
+        details.raw { margin-top: 22px; }
+        details.raw summary { cursor: pointer; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+        details.raw pre {
+            margin: 10px 0 0; padding: 16px; background: var(--card); border: 1px solid var(--card-border);
+            border-radius: 12px; overflow: auto; max-height: 60vh; font-size: 12px; color: #c3c9e2;
+        }
     </style>
 </head>
 <body>
 <main>
-    <h1>BrainCell</h1>
+    <div class="top">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.2"/></svg>
+        <h1>BrainCell</h1>
+    </div>
     <p class="subtitle">Análisis de repositorios Java Spring Boot</p>
 
     <form id="analyze-form">
@@ -105,26 +153,265 @@
             <input id="repo-url" type="url" required placeholder="https://github.com/usuario/repositorio.git">
         </label>
         <label>
-            Token de acceso (opcional, solo para repositorios privados)
-            <input id="access-token" type="password" autocomplete="off">
+            Token (opcional)
+            <input id="access-token" type="password" autocomplete="off" placeholder="Solo repositorios privados">
         </label>
         <button id="analyze-button" type="submit">Analizar</button>
     </form>
 
     <div id="status" role="status"></div>
-    <div id="notice" role="alert" hidden>
-        <span id="notice-message"></span>
-    </div>
-    <pre id="result"></pre>
+    <section id="cards" aria-live="polite"></section>
+    <details class="raw" id="raw" hidden>
+        <summary>Ver respuesta completa (JSON)</summary>
+        <pre id="result"></pre>
+    </details>
 </main>
 
 <script>
+    // ------------------------------------------------------------------ icons (stroke, 16px)
+    const ICONS = {
+        spark: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.2"/>',
+        gauge: '<path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/>',
+        target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.5"/>',
+        folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+        file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+        layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+        route: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>',
+        code: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+        shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/>',
+        package: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+        database: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+        alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
+        flame: '<path d="M12 21c-3.9 0-7-2.8-7-6.5 0-4 4-6 4-10 2.5 1.5 4 4 4 6 1-1 1.5-2 1.5-3.5C17 9 19 11.5 19 14.5 19 18.2 15.9 21 12 21z"/>',
+        cycle: '<path d="M20 11a8 8 0 0 0-14.6-4.5M4 13a8 8 0 0 0 14.6 4.5"/><path d="M4 4v3h3M20 20v-3h-3"/>',
+        check: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+        server: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>',
+        table: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>'
+    };
+    const icon = (name, size = 16) =>
+        `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+
+    // ------------------------------------------------------------------ helpers
+    // Everything that comes from the analyzed repository is escaped before it reaches the page
+    const esc = (value) => String(value ?? '').replace(/[&<>"']/g,
+        c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    const simple = (fqn) => String(fqn ?? '').split('.').pop();
+    const fileName = (path) => String(path ?? '').split('/').pop();
+    const num = (n) => Number(n ?? 0).toLocaleString('es-CO');
+    const SEVERITY_COLOR = {CRITICAL: 'var(--critical)', HIGH: 'var(--high)', MEDIUM: 'var(--medium)',
+        LOW: 'var(--low)', INFO: 'var(--info)', UNKNOWN: 'var(--info)'};
+    const SEVERITY_LABEL = {CRITICAL: 'Crítica', HIGH: 'Alta', MEDIUM: 'Media', LOW: 'Baja', INFO: 'Info', UNKNOWN: 'Sin dato'};
+    const METHOD_COLOR = {GET: 'var(--good)', POST: 'var(--low)', PUT: 'var(--medium)', PATCH: 'var(--medium)',
+        DELETE: 'var(--critical)'};
+    const KIND_LABEL = {APPLICATION: 'Aplicación', CONTROLLER: 'Controllers', CONTROLLER_ADVICE: 'Advices',
+        SERVICE: 'Servicios', REPOSITORY: 'Repositorios', ENTITY: 'Entidades', MAPPED_SUPERCLASS: 'Superclases JPA',
+        EMBEDDABLE: 'Embebibles', CONFIGURATION: 'Configuración', SECURITY_CONFIGURATION: 'Seguridad',
+        CONFIGURATION_PROPERTIES: 'Propiedades', HTTP_CLIENT: 'Clientes HTTP', COMPONENT: 'Componentes'};
+    const scoreColor = (s) => s == null ? 'var(--info)' : s >= 90 ? 'var(--good)' : s >= 75 ? 'var(--low)'
+        : s >= 60 ? 'var(--medium)' : s >= 40 ? 'var(--high)' : 'var(--critical)';
+
+    const card = ({brand, tag, body, wide = false, extraClass = ''}) => `
+        <article class="card ${wide ? 'wide' : ''} ${extraClass}">
+            <header class="card-head">
+                <div class="brand">${icon('spark')}<span>${esc(brand)}</span></div>
+                <span class="tag">${esc(tag)}</span>
+            </header>
+            <div class="card-body">${body}</div>
+        </article>`;
+    const section = (title) => `<div class="section">${esc(title)}</div>`;
+    const chips = (items) => items.length
+        ? `<div class="chips">${items.map(i => `<span class="chip">${i}</span>`).join('')}</div>` : '';
+    // rows: [{icon | lead (html), text (html), meta (text)}]
+    const list = (rows, limit = 6) => {
+        if (!rows.length) return '';
+        const shown = rows.slice(0, limit).map(r => `
+            <div class="row">${r.lead ?? icon(r.icon ?? 'file')}<span class="text">${r.text}</span>
+            ${r.meta != null ? `<span class="meta">${esc(r.meta)}</span>` : ''}</div>`).join('');
+        const more = rows.length > limit ? `<div class="row more">y ${rows.length - limit} más en el JSON completo</div>` : '';
+        return `<div class="list">${shown}${more}</div>`;
+    };
+    const empty = (text) => `<div class="empty">${icon('check')}${esc(text)}</div>`;
+    const dot = (severity) => `<span class="dot" style="background:${SEVERITY_COLOR[severity] ?? 'var(--info)'}"
+        title="${esc(SEVERITY_LABEL[severity] ?? severity)}"></span>`;
+    const bySeverityChips = (map) => Object.entries(map ?? {}).filter(([, n]) => n > 0)
+        .map(([s, n]) => `<b>${n}</b> ${esc(SEVERITY_LABEL[s] ?? s)}`);
+
+    // ------------------------------------------------------------------ cards
+    function scoreCard(a, name) {
+        const s = a.score;
+        if (!s) return '';
+        const dims = s.dimensions.map(d => ({
+            lead: `<span class="bar"><i style="width:${d.score ?? 0}%;background:${scoreColor(d.score)}"></i></span>`,
+            text: `${esc(d.label)}${d.note ? `<small>${esc(d.note)}</small>` : ''}`,
+            meta: d.score == null ? 'sin datos' : `${d.score} · ${d.weight}%`
+        }));
+        const actions = s.topActions.map(t => ({
+            lead: dot(t.severity),
+            text: `${esc(t.title)}<small>${esc(t.ruleId)} · ${t.findings} hallazgo${t.findings === 1 ? '' : 's'}</small>`,
+            meta: `+${t.globalImpact} pts`
+        }));
+        return card({brand: `BrainCell · ${name}`, tag: 'BRAINCELL SCORE', body: `
+            <div class="hero">
+                <div class="value" style="color:${scoreColor(s.score)}">${s.score}<small>/100</small></div>
+                <div class="caption"><strong>${esc(s.label)}</strong>Estado técnico general</div>
+                <div class="grade" style="color:${scoreColor(s.score)}">${esc(s.grade)}</div>
+            </div>
+            ${section('Dimensiones')}
+            ${list(dims)}
+            ${section('Qué corregir primero')}
+            ${actions.length ? list(actions, 5) : empty('No hay descuentos: el proyecto no tiene hallazgos.')}`});
+    }
+
+    function projectCard(a, name) {
+        const p = a.project, r = a.repository, arch = a.architecture;
+        const tags = [
+            `Build <b>${esc(p.buildTool)}</b>`,
+            p.springBoot ? 'Spring Boot' : 'No es Spring Boot',
+            p.multiModule ? 'Multi-módulo' : 'Un módulo'
+        ];
+        const springBootVersion = a.views?.dependencies?.modules?.find(m => m.springBootVersion)?.springBootVersion;
+        if (springBootVersion) tags.push(`Boot <b>${esc(springBootVersion)}</b>`);
+        const rows = [{icon: 'folder', text: 'Archivos en el repositorio', meta: num(r.totalFiles)}];
+        if (arch) {
+            rows.push({icon: 'code', text: 'Archivos Java analizados', meta: num(arch.summary.javaFiles)},
+                {icon: 'layers', text: 'Componentes Spring', meta: num(arch.summary.components)},
+                {icon: 'route', text: 'Endpoints REST', meta: num(arch.summary.endpoints)},
+                {icon: 'table', text: 'Entidades JPA', meta: num(arch.summary.entities)});
+        }
+        const extensions = Object.entries(r.countByExtension ?? {}).slice(0, 4)
+            .map(([ext, n]) => `${esc(ext)} <b>${n}</b>`);
+        return card({brand: `BrainCell · ${name}`, tag: 'PROYECTO', extraClass: p.springBoot ? '' : 'notice', body: `
+            ${p.springBoot ? '' : `<div class="empty">${icon('alert')}${esc(p.message)}</div>`}
+            ${section('Tecnología')}
+            ${chips(tags)}
+            ${list(rows)}
+            ${section('Archivos por tipo')}
+            ${chips(extensions)}`});
+    }
+
+    function architectureCard(a, name) {
+        const arch = a.architecture;
+        if (!arch) return '';
+        const kinds = Object.entries(arch.summary.componentsByKind ?? {}).filter(([, n]) => n > 0)
+            .map(([k, n]) => `${esc(KIND_LABEL[k] ?? k)} <b>${n}</b>`);
+        const flows = (a.views?.endpointFlows ?? []).map(f => ({
+            icon: 'server', text: esc(f.controllerName), meta: `${f.endpoints.length} endpoint${f.endpoints.length === 1 ? '' : 's'}`
+        }));
+        return card({brand: `BrainCell · ${name}`, tag: 'ARQUITECTURA', body: `
+            ${section('Componentes detectados')}
+            ${chips(kinds)}
+            ${section('Controllers')}
+            ${flows.length ? list(flows) : empty('No se encontraron controllers.')}`});
+    }
+
+    function endpointsCard(a, name) {
+        const endpoints = a.architecture?.endpoints ?? [];
+        if (!endpoints.length) return '';
+        const rows = endpoints.map(e => ({
+            lead: `<span class="method" style="color:${METHOD_COLOR[e.httpMethod] ?? 'var(--muted)'}">${esc(e.httpMethod)}</span>`,
+            text: esc(e.path),
+            meta: simple(e.controllerId)
+        }));
+        const secured = endpoints.filter(e => e.securityAnnotations?.length).length;
+        return card({brand: `BrainCell · ${name}`, tag: 'ENDPOINTS', body: `
+            ${chips([`<b>${endpoints.length}</b> rutas`, `<b>${secured}</b> con anotación de seguridad`])}
+            ${list(rows, 7)}`});
+    }
+
+    function qualityCard(a, name) {
+        const q = a.quality;
+        if (!q) return '';
+        const s = q.summary;
+        const hotspots = q.hotspots.slice(0, 5).map(h => ({
+            icon: 'flame', text: esc(simple(h.id)), meta: `cc ${h.maxComplexity} · ${h.linesOfCode} loc`
+        }));
+        const findings = q.findings.map(f => ({
+            lead: dot(f.severity), text: `${esc(f.title)}<small>${esc(f.evidence)}</small>`, meta: f.ruleId
+        }));
+        return card({brand: `BrainCell · ${name}`, tag: 'CALIDAD', body: `
+            ${chips([`<b>${num(s.linesOfCode)}</b> líneas`, `<b>${s.classes}</b> clases`, `<b>${s.methods}</b> métodos`,
+                `Complejidad media <b>${s.averageMethodComplexity}</b>`, `Máxima <b>${s.maxMethodComplexity}</b>`,
+                `<b>${s.circularDependencies}</b> ciclos`, `<b>${s.duplicatedBlocks}</b> duplicados`])}
+            ${section('Clases a vigilar')}
+            ${list(hotspots, 5)}
+            ${section('Hallazgos')}
+            ${findings.length ? list(findings, 5) : empty('Sin hallazgos de calidad.')}`});
+    }
+
+    function securityCard(a, name) {
+        const sec = a.security;
+        if (!sec) return '';
+        const rows = sec.findings.map(f => ({
+            lead: dot(f.severity),
+            text: `${esc(f.title)}<small>${esc(fileName(f.file))}${f.line ? ':' + f.line : ''}</small>`,
+            meta: f.ruleId
+        }));
+        const severities = bySeverityChips(sec.summary.bySeverity);
+        return card({brand: `BrainCell · ${name}`, tag: 'SEGURIDAD', body: `
+            ${chips([`<b>${sec.summary.totalFindings}</b> hallazgos`, ...severities])}
+            ${rows.length ? list(rows, 6) : empty('Sin hallazgos de seguridad estáticos.')}`});
+    }
+
+    function dependenciesCard(a, name) {
+        const report = a.views?.dependencies?.security;
+        if (!report) return '';
+        const s = report.summary;
+        const vulnerable = report.dependencies.filter(d => d.vulnerabilities.length).map(d => ({
+            icon: 'alert',
+            text: `${esc(d.artifactId)} <small>${esc(d.version)}${d.recommendedVersion ? ' → ' + esc(d.recommendedVersion) : ''}</small>`,
+            meta: `${d.vulnerabilities.length} CVE`
+        }));
+        const outdated = report.dependencies.filter(d => d.outdated && !d.vulnerabilities.length).map(d => ({
+            icon: 'package', text: `${esc(d.artifactId)} <small>${esc(d.version)}</small>`, meta: `→ ${d.latestVersion}`
+        }));
+        return card({brand: `BrainCell · ${name}`, tag: 'DEPENDENCIAS', body: `
+            ${chips([`<b>${s.analyzedDependencies}</b> analizadas`, `<b>${s.vulnerableDependencies}</b> vulnerables`,
+                `<b>${s.totalVulnerabilities}</b> vulnerabilidades`, `<b>${s.outdatedDependencies}</b> desactualizadas`])}
+            ${section('Vulnerables')}
+            ${vulnerable.length ? list(vulnerable, 5) : empty('Ninguna dependencia con vulnerabilidades conocidas.')}
+            ${outdated.length ? section('Desactualizadas') + list(outdated, 4) : ''}`});
+    }
+
+    function dataCard(a, name) {
+        const data = a.views?.dataLayer;
+        if (!data) return '';
+        const entities = data.entities.filter(e => e.kind === 'ENTITY').map(e => ({
+            icon: 'table', text: `${esc(e.name)}${e.table ? `<small>${esc(e.table)}</small>` : ''}`,
+            meta: `${e.fields?.length ?? 0} campos`
+        }));
+        const datasources = (data.datasources ?? []).map(d => ({
+            icon: 'database', text: esc(d.url ?? fileName(d.file)), meta: d.profile ?? 'default'
+        }));
+        // drivers come as "group:artifact:version"
+        const drivers = (data.jdbcDrivers ?? []).map(d => esc(String(d).split(':')[1] ?? d));
+        return card({brand: `BrainCell · ${name}`, tag: 'BASE DE DATOS', body: `
+            ${chips([`<b>${entities.length}</b> entidades`, `<b>${data.repositories.length}</b> repositorios`,
+                `<b>${data.sqlFiles?.length ?? 0}</b> scripts SQL`, ...drivers])}
+            ${section('Entidades')}
+            ${entities.length ? list(entities, 5) : empty('No se encontraron entidades JPA.')}
+            ${datasources.length ? section('Datasources') + list(datasources, 3) : ''}`});
+    }
+
+    function render(analysis) {
+        const name = String(analysis.repository?.url ?? '').replace(/\.git$/, '').replace(/\/$/, '').split('/').pop() || 'Proyecto';
+        document.getElementById('cards').innerHTML = [
+            scoreCard, projectCard, qualityCard, securityCard, dependenciesCard, architectureCard, endpointsCard, dataCard
+        ].map(build => {
+            try {
+                return build(analysis, name);
+            } catch (error) {
+                console.warn('Card failed', build.name, error);
+                return '';
+            }
+        }).join('');
+        document.getElementById('result').textContent = JSON.stringify(analysis, null, 2);
+        document.getElementById('raw').hidden = false;
+    }
+
+    // ------------------------------------------------------------------ form
     const form = document.getElementById('analyze-form');
     const button = document.getElementById('analyze-button');
     const status = document.getElementById('status');
-    const result = document.getElementById('result');
-    const notice = document.getElementById('notice');
-    const noticeMessage = document.getElementById('notice-message');
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -134,8 +421,8 @@
         button.disabled = true;
         status.className = '';
         status.textContent = 'Analizando repositorio, puede tardar unos segundos...';
-        result.textContent = '';
-        notice.hidden = true;
+        document.getElementById('cards').innerHTML = '';
+        document.getElementById('raw').hidden = true;
         const started = performance.now();
 
         try {
@@ -150,11 +437,7 @@
             }
             const seconds = ((performance.now() - started) / 1000).toFixed(1);
             status.textContent = `Análisis completado en ${seconds} s`;
-            if (body.project && !body.project.springBoot) {
-                noticeMessage.textContent = body.project.message;
-                notice.hidden = false;
-            }
-            result.textContent = JSON.stringify(body, null, 2);
+            render(body);
         } catch (error) {
             status.className = 'error';
             status.textContent = `No se pudo analizar el repositorio: ${error.message}`;
